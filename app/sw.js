@@ -1,4 +1,4 @@
-const CACHE_NAME = 'selftrail-v51';
+const CACHE_NAME = 'selftrail-v52';
 const TILE_CACHE = 'selftrail-tuiles-v1';
 const TILE_CACHE_MAX = 400;
 const NAV_TIMEOUT_MS = 3000;
@@ -124,7 +124,8 @@ self.addEventListener('fetch', (event) => {
   if (request.method !== 'GET') return;
   const url = new URL(request.url);
 
-  if (request.mode === 'navigate') {
+  // Téléchargements de l'API (sauvegarde…) : jamais mis en cache comme page de l'application.
+  if (request.mode === 'navigate' && !url.pathname.startsWith('/api/')) {
     event.respondWith(navigationHandler(request));
     return;
   }

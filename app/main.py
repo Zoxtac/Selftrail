@@ -1,6 +1,12 @@
 import os
 import io
+import re
 import json
+import shutil
+import tempfile
+import threading
+import zipfile
+from datetime import datetime, timezone
 import asyncio
 import uuid
 import sqlite3
@@ -8,6 +14,7 @@ from typing import List, Optional, Literal
 from fastapi import FastAPI, HTTPException, UploadFile, File, Query
 from fastapi.responses import HTMLResponse, Response, FileResponse
 from fastapi.staticfiles import StaticFiles
+from starlette.background import BackgroundTask
 from pydantic import BaseModel, field_validator
 import httpx
 from PIL import Image, ImageOps
@@ -1021,6 +1028,179 @@ async def export_trip_pdf(
         media_type="application/pdf",
         headers={"Content-Disposition": f'attachment; filename="{safe}.pdf"'},
     )
+
+# --- SAUVEGARDE / RESTAURATION ---
+BACKUP_FORMAT = 1
+BACKUP_MAX_BYTES = 1024 ** 3          # taille maximale de l'archive envoyée (1 Go)
+BACKUP_MAX_UNPACKED = 2 * 1024 ** 3   # taille maximale une fois décompressée (2 Go)
+BACKUP_TABLES = {"trips", "entries", "bookings", "expenses", "days", "activities"}
+SAFE_FILE_NAME = re.compile(r"^[A-Za-z0-9][A-Za-z0-9_.-]{0,200}$")
+SAFETY_SUFFIX = ".avant-restauration"
+backup_lock = threading.Lock()
+
+
+def data_dir() -> str:
+    return os.path.dirname(os.path.abspath(DB_PATH))
+
+
+def photo_files() -> List[str]:
+    return sorted(n for n in os.listdir(BOOKING_PHOTOS_DIR)
+                  if SAFE_FILE_NAME.match(n) and os.path.isfile(os.path.join(BOOKING_PHOTOS_DIR, n)))
+
+
+def copy_database(src_path: str, dst_path: str):
+    """Copie cohérente d'une base SQLite (API de sauvegarde, sans arrêter l'application)."""
+    src = sqlite3.connect(src_path)
+    dst = sqlite3.connect(dst_path)
+    try:
+        src.backup(dst)
+    finally:
+        dst.close()
+        src.close()
+
+
+def remove_quietly(path: str):
+    try:
+        if os.path.isdir(path):
+            shutil.rmtree(path)
+        elif os.path.exists(path):
+            os.remove(path)
+    except OSError:
+        pass
+
+
+@app.get("/api/backup")
+def download_backup():
+    fd, zip_path = tempfile.mkstemp(prefix=".sauvegarde-", suffix=".zip", dir=data_dir())
+    os.close(fd)
+    db_copy = zip_path + ".db"
+    try:
+        with backup_lock:
+            copy_database(DB_PATH, db_copy)
+            with zipfile.ZipFile(zip_path, "w") as zf:
+                manifest = {"app": "Selftrail", "format": BACKUP_FORMAT,
+                            "created_at": datetime.now(timezone.utc).isoformat(timespec="seconds")}
+                zf.writestr("manifest.json", json.dumps(manifest, indent=2))
+                zf.write(db_copy, "voyages.db", compress_type=zipfile.ZIP_DEFLATED)
+                for name in photo_files():  # images déjà compressées : stockées telles quelles
+                    zf.write(os.path.join(BOOKING_PHOTOS_DIR, name), f"booking_photos/{name}",
+                             compress_type=zipfile.ZIP_STORED)
+    except Exception:
+        remove_quietly(zip_path)
+        raise
+    finally:
+        remove_quietly(db_copy)
+    filename = f"selftrail-sauvegarde-{datetime.now().strftime('%Y-%m-%d')}.zip"
+    return FileResponse(zip_path, media_type="application/zip", filename=filename,
+                        background=BackgroundTask(remove_quietly, zip_path))
+
+
+def extract_backup(upload, work_dir: str) -> str:
+    """Contrôle l'archive et l'extrait dans work_dir. Renvoie le chemin de la base extraite."""
+    upload.seek(0, os.SEEK_END)
+    if upload.tell() > BACKUP_MAX_BYTES:
+        raise HTTPException(status_code=413, detail="Archive trop volumineuse")
+    upload.seek(0)
+    try:
+        zf = zipfile.ZipFile(upload)
+    except zipfile.BadZipFile:
+        raise HTTPException(status_code=400, detail="Fichier ZIP invalide")
+    with zf:
+        infos = [i for i in zf.infolist() if not i.is_dir()]
+        names = [i.filename for i in infos]
+        if len(names) != len(set(names)) or "manifest.json" not in names or "voyages.db" not in names:
+            raise HTTPException(status_code=400, detail="Ce fichier n'est pas une sauvegarde Selftrail")
+        for info in infos:
+            if info.filename in ("manifest.json", "voyages.db"):
+                continue
+            folder, _, name = info.filename.partition("/")
+            if folder != "booking_photos" or not SAFE_FILE_NAME.match(name):
+                raise HTTPException(status_code=400, detail=f"Contenu inattendu dans l'archive : {info.filename}")
+        if sum(i.file_size for i in infos) > BACKUP_MAX_UNPACKED:
+            raise HTTPException(status_code=413, detail="Archive trop volumineuse une fois décompressée")
+        try:
+            manifest = json.loads(zf.read("manifest.json").decode("utf-8"))
+        except (ValueError, UnicodeDecodeError):
+            raise HTTPException(status_code=400, detail="Manifeste de sauvegarde illisible")
+        if not isinstance(manifest, dict) or manifest.get("app") != "Selftrail":
+            raise HTTPException(status_code=400, detail="Ce fichier n'est pas une sauvegarde Selftrail")
+        if not isinstance(manifest.get("format"), int) or manifest["format"] > BACKUP_FORMAT:
+            raise HTTPException(status_code=400, detail="Format de sauvegarde non pris en charge")
+
+        os.makedirs(os.path.join(work_dir, "booking_photos"))
+        written = 0
+        for info in infos:
+            if info.filename == "manifest.json":
+                continue
+            target = os.path.join(work_dir, *info.filename.split("/"))
+            with zf.open(info) as src, open(target, "wb") as dst:
+                while chunk := src.read(1024 * 1024):
+                    written += len(chunk)  # contrôle réel : la taille annoncée peut être fausse
+                    if written > BACKUP_MAX_UNPACKED:
+                        raise HTTPException(status_code=413, detail="Archive trop volumineuse une fois décompressée")
+                    dst.write(chunk)
+
+    db_path = os.path.join(work_dir, "voyages.db")
+    try:
+        conn = sqlite3.connect(f"file:{db_path}?mode=ro", uri=True)
+        try:
+            ok = conn.execute("PRAGMA integrity_check").fetchone()[0] == "ok"
+            tables = {r[0] for r in conn.execute("SELECT name FROM sqlite_master WHERE type = 'table'")}
+        finally:
+            conn.close()
+    except sqlite3.DatabaseError:
+        ok, tables = False, set()
+    if not ok or not BACKUP_TABLES.issubset(tables):
+        raise HTTPException(status_code=400, detail="La base de la sauvegarde est invalide ou endommagée")
+    return db_path
+
+
+def move_files(src_dir: str, dst_dir: str, names: List[str]):
+    for name in names:
+        os.replace(os.path.join(src_dir, name), os.path.join(dst_dir, name))
+
+
+@app.post("/api/restore")
+def restore_backup(file: UploadFile = File(...)):
+    work_dir = tempfile.mkdtemp(prefix=".restauration-", dir=data_dir())
+    # Dossiers de travail placés dans BOOKING_PHOTOS_DIR : les déplacements restent sur le même disque.
+    incoming = os.path.join(BOOKING_PHOTOS_DIR, ".restauration")
+    safety_photos = os.path.join(BOOKING_PHOTOS_DIR, SAFETY_SUFFIX)
+    safety_db = DB_PATH + SAFETY_SUFFIX
+    try:
+        if not backup_lock.acquire(blocking=False):
+            raise HTTPException(status_code=409, detail="Une sauvegarde ou une restauration est déjà en cours")
+        try:
+            new_db = extract_backup(file.file, work_dir)
+            remove_quietly(incoming)
+            shutil.copytree(os.path.join(work_dir, "booking_photos"), incoming)
+            new_photos = sorted(os.listdir(incoming))
+
+            # Copie de secours de l'état actuel (remplace la précédente)
+            remove_quietly(safety_db)
+            copy_database(DB_PATH, safety_db)
+            remove_quietly(safety_photos)
+            os.makedirs(safety_photos)
+            old_photos = photo_files()
+            move_files(BOOKING_PHOTOS_DIR, safety_photos, old_photos)
+            try:
+                move_files(incoming, BOOKING_PHOTOS_DIR, new_photos)
+                copy_database(new_db, DB_PATH)
+                init_db()  # met à niveau une sauvegarde d'une version antérieure
+            except Exception:
+                # Retour à l'état d'avant la restauration
+                move_files(BOOKING_PHOTOS_DIR, incoming, [n for n in new_photos
+                           if os.path.exists(os.path.join(BOOKING_PHOTOS_DIR, n))])
+                move_files(safety_photos, BOOKING_PHOTOS_DIR, old_photos)
+                copy_database(safety_db, DB_PATH)
+                raise
+        finally:
+            backup_lock.release()
+    finally:
+        remove_quietly(work_dir)
+        remove_quietly(incoming)
+    snap = build_snapshot()
+    return {"ok": True, "trips": len(snap["trips"]), "photos": len(new_photos)}
 
 # --- PAGES WEB ---
 @app.get("/", response_class=HTMLResponse)

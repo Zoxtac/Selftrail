@@ -108,6 +108,26 @@ Variables disponibles en mode non interactif :
 
 Logs : `journalctl -u carnets-de-voyage -f`. Configuration : `/opt/carnets-de-voyage/.env` (puis `systemctl restart carnets-de-voyage`).
 
+## Sauvegarde et restauration
+
+Menu ☰ > **💾 Sauvegarde** (sous Réglages). Connexion au serveur nécessaire.
+
+- **Télécharger une sauvegarde** : le navigateur télécharge `selftrail-sauvegarde-AAAA-MM-JJ.zip`, qui contient :
+  - `voyages.db` : copie cohérente de la base (voyages, étapes, jours, activités, réservations, dépenses, réglages), prise sans arrêter l'application ;
+  - `booking_photos/` : photos de réservations, factures et couvertures importées ;
+  - `manifest.json` : application, format et date de la sauvegarde.
+
+  Les photos Immich ne sont pas copiées (seules leurs références le sont) : elles restent sur le serveur Immich.
+- **Restaurer une sauvegarde** : choisir un fichier `.zip`, puis confirmer. Toutes les données actuelles sont **remplacées** (pas de fusion). Les modifications hors ligne pas encore envoyées sont signalées puis perdues ; le cache local de l'appareil est rechargé, les autres appareils se mettent à jour à leur prochaine synchronisation.
+
+Contrôles avant tout remplacement : seuls `manifest.json`, `voyages.db` et `booking_photos/<fichier>` sont acceptés (aucun chemin hors du dossier), archive limitée à 1 Go et à 2 Go une fois décompressée, base vérifiée (`PRAGMA integrity_check` et tables Selftrail présentes). Une sauvegarde d'une version antérieure est mise à niveau automatiquement.
+
+**Copie de secours** : avant chaque restauration, l'état actuel est conservé dans `voyages.db.avant-restauration` et `booking_photos/.avant-restauration/` (dans `/opt/carnets-de-voyage/data`, remplacée à chaque restauration). Pour revenir en arrière : arrêter le service, remettre ces fichiers à leur place, puis redémarrer.
+
+nginx accepte jusqu'à 1 Go et 10 minutes de traitement pour `/api/backup` et `/api/restore` (25 Mo pour le reste) ; une installation existante prend ce réglage à la mise à jour.
+
+L'application n'a pas d'authentification : quiconque y accède peut télécharger ou restaurer les données. Garder l'accès limité au réseau local (ou protégé en amont).
+
 ## Journal par jour
 
 Le ruban de l'onglet **Journal** liste les jours du voyage (période du voyage + toute date ayant une étape ou une activité). « Tous » affiche toutes les étapes (réordonnables) ; un jour n'affiche que ses étapes, il n'y a plus de fiche de description du jour (titre, récit, température : seules les étapes se renseignent) :
@@ -127,7 +147,7 @@ Les données existantes restent valides : les anciennes fiches de jour (titre, r
 
 ## Charte graphique, polices et export PDF
 
-L'interface reprend la charte Selftrail : papier aquarelle, encre, terracotta / sauge / azur / ocre, photos en polaroïds, épingles de carte. Navigation par barre d'onglets (5 onglets sur une page de voyage) : **Carte** (ajout d'étapes), **Journal** (ruban de jours, étapes, activités, dépenses), **Réservations**, **Budget**, **Bilan**. Les réglages sont accessibles via le menu ☰ en haut à droite de toutes les pages.
+L'interface reprend la charte Selftrail : papier aquarelle, encre, terracotta / sauge / azur / ocre, photos en polaroïds, épingles de carte. Navigation par barre d'onglets (5 onglets sur une page de voyage) : **Carte** (ajout d'étapes), **Journal** (ruban de jours, étapes, activités, dépenses), **Réservations**, **Budget**, **Bilan**. Les réglages et la sauvegarde sont accessibles via le menu ☰ en haut à droite de toutes les pages.
 
 ### Réglages (langue, température, heure)
 

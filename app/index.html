@@ -662,6 +662,29 @@
     </div>
 </div>
 
+<!-- ==================== PAGE 4 : SAUVEGARDE / RESTAURATION ==================== -->
+<div id="page-backup" style="display:none;">
+    <div class="navbar">
+        <button class="pill-btn" onclick="closeSettingsPage()">‹ Retour</button>
+        <span class="navbar-title">Sauvegarde</span>
+        <span style="width:72px;"></span>
+    </div>
+    <div class="container" style="padding-bottom:40px;">
+        <div class="card grid-form" style="margin-top:20px;">
+            <span style="font-size:20px; font-weight:700;">Sauvegarde</span>
+            <div class="section-label" style="margin:0;">Télécharge une copie complète de tes voyages : étapes, réservations, dépenses, réglages et photos enregistrées sur le serveur. Les photos Immich restent sur ton serveur Immich.</div>
+            <button type="button" class="backup-action" onclick="downloadBackup()">⬇ Télécharger une sauvegarde</button>
+        </div>
+        <div class="card grid-form" style="margin-top:20px;">
+            <span style="font-size:20px; font-weight:700;">Restauration</span>
+            <div class="section-label" style="margin:0;">Remplace toutes les données actuelles par celles d'un fichier de sauvegarde (.zip). Une copie de secours de l'état actuel est conservée sur le serveur.</div>
+            <button type="button" class="danger backup-action" onclick="document.getElementById('restoreInput').click()">⬆ Restaurer une sauvegarde…</button>
+            <input type="file" id="restoreInput" accept=".zip,application/zip" style="display:none;" onchange="restoreBackup(this)">
+        </div>
+        <div id="backupStatus" class="section-label" style="display:none; margin-top:14px;" role="status"></div>
+    </div>
+</div>
+
 <script>
 if ('serviceWorker' in navigator) {
     window.addEventListener('load', () => {
@@ -677,6 +700,7 @@ const ENTITIES = ['trips', 'entries', 'bookings', 'expenses', 'days', 'activitie
 const SYNC_INTERVAL_MS = 30000;
 let dbPromise = null;
 let syncPromise = null;
+let restoring = false;
 let syncAgain = false;
 let syncFailed = false;
 let uploadFailed = false;
@@ -1056,6 +1080,7 @@ async function runSync() {
 }
 
 function syncNow() {
+    if (restoring) return Promise.resolve();
     if (syncPromise) {
         syncAgain = true;
         return syncPromise;
@@ -1338,6 +1363,7 @@ function goHome() {
     document.getElementById('editTripBox').style.display = 'none';
     document.getElementById('page-trip-detail').style.display = 'none';
     document.getElementById('page-settings').style.display = 'none';
+    document.getElementById('page-backup').style.display = 'none';
     document.getElementById('page-trips').style.display = 'block';
     loadTrips();
 }
@@ -1362,19 +1388,103 @@ function closeMenu() {
 
 function openSettingsPage() {
     closeMenu();
-    settingsReturn = document.getElementById('page-trip-detail').style.display !== 'none' ? 'trip' : 'trips';
+    if (document.getElementById('page-backup').style.display === 'none') {
+        settingsReturn = document.getElementById('page-trip-detail').style.display !== 'none' ? 'trip' : 'trips';
+    }
     document.getElementById('page-trips').style.display = 'none';
     document.getElementById('page-trip-detail').style.display = 'none';
+    document.getElementById('page-backup').style.display = 'none';
     document.getElementById('page-settings').style.display = 'block';
     window.scrollTo(0, 0);
 }
 
 function closeSettingsPage() {
     document.getElementById('page-settings').style.display = 'none';
+    document.getElementById('page-backup').style.display = 'none';
     if (settingsReturn === 'trip' && currentTrip) {
         document.getElementById('page-trip-detail').style.display = 'block';
     } else {
         document.getElementById('page-trips').style.display = 'block';
+    }
+}
+
+// --- Sauvegarde / restauration (page partageant le retour de la page Réglages) ---
+function openBackupPage() {
+    closeMenu();
+    if (document.getElementById('page-settings').style.display === 'none') {
+        settingsReturn = document.getElementById('page-trip-detail').style.display !== 'none' ? 'trip' : 'trips';
+    }
+    document.getElementById('page-trips').style.display = 'none';
+    document.getElementById('page-trip-detail').style.display = 'none';
+    document.getElementById('page-settings').style.display = 'none';
+    document.getElementById('page-backup').style.display = 'block';
+    setBackupStatus('');
+    window.scrollTo(0, 0);
+}
+
+function setBackupStatus(text, isError) {
+    const el = document.getElementById('backupStatus');
+    el.textContent = text;
+    el.style.color = isError ? 'var(--danger)' : '';
+    el.style.display = text ? 'block' : 'none';
+}
+
+function downloadBackup() {
+    if (!navigator.onLine) return setBackupStatus(tr('Connexion au serveur nécessaire.'), true);
+    const a = document.createElement('a');
+    a.href = '/api/backup';
+    a.download = '';
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    setBackupStatus(tr('Téléchargement de la sauvegarde lancé.'));
+}
+
+async function restoreBackup(input) {
+    const file = input.files[0];
+    input.value = '';
+    if (!file) return;
+    if (!navigator.onLine) return setBackupStatus(tr('Connexion au serveur nécessaire.'), true);
+    const pending = (await idbAll('queue')).length + (await idbAll('photos')).length
+        + (await idbAll('covers')).length + (await idbAll('receipts')).length;
+    let msg = tr('Restaurer « {name} » ? Toutes les données actuelles seront remplacées par celles de la sauvegarde.', { name: file.name });
+    if (pending) msg += '\n\n' + tr('{n} modification(s) pas encore envoyée(s) au serveur seront perdues.', { n: pending });
+    if (!confirm(msg)) return;
+
+    restoring = true;  // bloque la synchronisation : rien ne doit être envoyé sur la base restaurée
+    if (syncPromise) await syncPromise.catch(() => {});
+    const buttons = document.querySelectorAll('.backup-action');
+    buttons.forEach(b => { b.disabled = true; });
+    setBackupStatus(tr('Restauration en cours…'));
+    try {
+        const form = new FormData();
+        form.append('file', file);
+        const res = await fetchTimeout('/api/restore', { method: 'POST', body: form }, 600000);
+        if (!res.ok) {
+            let detail = `HTTP ${res.status}`;
+            try { detail = (await res.json()).detail || detail; } catch (e) {}
+            throw new Error(detail);
+        }
+        const snapRes = await fetchTimeout('/api/snapshot', {}, 20000);
+        if (!snapRes.ok) throw new Error(`HTTP ${snapRes.status}`);
+        const snap = await snapRes.json();
+        // Cache local remplacé : données de la sauvegarde, file d'attente et images en attente vidées
+        await idbRun([...ENTITIES, 'queue', 'photos', 'covers', 'receipts'], 'readwrite', t => {
+            ['queue', 'photos', 'covers', 'receipts'].forEach(s => t.objectStore(s).clear());
+            ENTITIES.forEach(s => {
+                const os = t.objectStore(s);
+                os.clear();
+                snap[s].forEach(r => os.put(r));
+            });
+        });
+        localStorage.removeItem('selftrail-settings-dirty');  // les réglages de la sauvegarde s'appliquent au rechargement
+        alert(tr('Sauvegarde restaurée.'));
+        location.href = '/voyages';
+    } catch (err) {
+        restoring = false;
+        setBackupStatus(tr('Échec de la restauration : {detail}', { detail: tr(err.message) }), true);
+    } finally {
+        buttons.forEach(b => { b.disabled = false; });
     }
 }
 
@@ -2869,6 +2979,7 @@ function routeFromUrl() {
     } else {
         document.getElementById('page-trip-detail').style.display = 'none';
         document.getElementById('page-settings').style.display = 'none';
+        document.getElementById('page-backup').style.display = 'none';
         document.getElementById('page-trips').style.display = 'block';
         loadTrips();
     }
@@ -2884,7 +2995,7 @@ syncNow();
 </script>
 <!-- Menu hamburger -->
 <button type="button" id="menuBtn" aria-label="Menu" aria-haspopup="true" aria-expanded="false" onclick="toggleMenu(event)">☰</button>
-<div id="menuPop" role="menu"><button type="button" role="menuitem" onclick="openSettingsPage()">⚙️ Réglages</button></div>
+<div id="menuPop" role="menu"><button type="button" role="menuitem" onclick="openSettingsPage()">⚙️ Réglages</button><button type="button" role="menuitem" onclick="openBackupPage()">💾 Sauvegarde</button></div>
 
 </body>
 </html>

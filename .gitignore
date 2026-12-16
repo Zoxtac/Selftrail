@@ -3,6 +3,7 @@
 *.db-journal
 *.db-wal
 *.db-shm
+*.avant-restauration
 *.sqlite
 *.sqlite3
 booking_photos/
