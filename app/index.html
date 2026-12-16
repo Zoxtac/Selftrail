@@ -77,7 +77,7 @@
         }
         .navbar-title { font-size: 17px; font-weight: 600; max-width: 55%; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
         .detail-hero { max-width: 960px; margin: 0 auto; padding: 16px 20px 4px; }
-        /* Barre d'un voyage : titre et dates centrés entre le bouton retour et le menu */
+        /* Barre des pages Voyage, Réglages et Sauvegarde : titre centré entre le bouton retour et le menu */
         .navbar.trip-bar { display: grid; grid-template-columns: 1fr minmax(0, auto) 1fr; gap: 8px; padding-right: 16px; }
         .trip-bar > .pill-btn { justify-self: start; }
         .trip-bar-center { min-width: 0; text-align: center; }
@@ -629,10 +629,10 @@
 
 <!-- ==================== PAGE 3 : RÉGLAGES ==================== -->
 <div id="page-settings" style="display:none;">
-    <div class="navbar">
+    <div class="navbar trip-bar">
         <button class="pill-btn" onclick="closeSettingsPage()">‹ Retour</button>
-        <span class="navbar-title">Réglages</span>
-        <span style="width:72px;"></span>
+        <div class="trip-bar-center"><span class="navbar-title">Réglages</span></div>
+        <span style="width:58px;"></span>
     </div>
     <div class="container" style="padding-bottom:40px;">
         <div class="card grid-form" style="margin-top:20px;">
@@ -669,10 +669,10 @@
 
 <!-- ==================== PAGE 4 : SAUVEGARDE / RESTAURATION ==================== -->
 <div id="page-backup" style="display:none;">
-    <div class="navbar">
+    <div class="navbar trip-bar">
         <button class="pill-btn" onclick="closeSettingsPage()">‹ Retour</button>
-        <span class="navbar-title">Sauvegarde</span>
-        <span style="width:72px;"></span>
+        <div class="trip-bar-center"><span class="navbar-title">Sauvegarde</span></div>
+        <span style="width:58px;"></span>
     </div>
     <div class="container" style="padding-bottom:40px;">
         <div class="card grid-form" style="margin-top:20px;">
