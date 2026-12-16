@@ -110,7 +110,7 @@ Logs : `journalctl -u carnets-de-voyage -f`. Configuration : `/opt/carnets-de-vo
 
 ## Sauvegarde et restauration
 
-Menu ☰ > **💾 Sauvegarde** (sous Réglages). Connexion au serveur nécessaire.
+Menu ☰ > **Sauvegarde** (sous Réglages). Connexion au serveur nécessaire.
 
 - **Télécharger une sauvegarde** : le navigateur télécharge `selftrail-sauvegarde-AAAA-MM-JJ.zip`, qui contient :
   - `voyages.db` : copie cohérente de la base (voyages, étapes, jours, activités, réservations, dépenses, réglages), prise sans arrêter l'application ;
