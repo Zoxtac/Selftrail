@@ -1,0 +1,36 @@
+# --- Données d'exécution (jamais versionnées) ---
+*.db
+*.db-journal
+*.db-wal
+*.db-shm
+*.sqlite
+*.sqlite3
+booking_photos/
+fonts/
+data/
+
+# --- Python ---
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+env/
+.pytest_cache/
+
+# --- Secrets / certificats ---
+.env
+.env.*
+certs/
+*.key
+*.crt
+*.pem
+
+# --- Éditeurs / OS ---
+.idea/
+.vscode/
+*.swp
+.DS_Store
+Thumbs.db
+
+# --- Logs ---
+*.log
