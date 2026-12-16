@@ -1,3 +1,4 @@
+import colorsys
 import io
 import math
 from contextvars import ContextVar
@@ -86,6 +87,98 @@ def prepare_image(data: bytes, max_side: int = 1000):
         return None
 
 
+def prepare_cover(data: bytes):
+    """Recadre la couverture au format A4 portrait pour remplir toute la première page."""
+    try:
+        img = ImageOps.exif_transpose(Image.open(io.BytesIO(data))).convert("RGB")
+        img = ImageOps.fit(img, (1240, 1754), Image.LANCZOS)
+        buf = io.BytesIO()
+        img.save(buf, "JPEG", quality=85)
+        buf.seek(0)
+        return buf, img.width, img.height
+    except Exception:
+        return None
+
+
+# Couverture « toile » générée (identique à l'étagère : palette et emoji choisis d'après le titre)
+BOOK_PALETTE = [("#D07A5E", "#8F3F2A"), ("#7BA08A", "#3F6450"), ("#5C8DAB", "#2D5570"), ("#E2A964", "#9A6628")]
+BOOK_EMOJIS = ["🧭", "🏔", "🌊", "🚂", "🌴", "🗺", "✈", "⛺"]
+
+
+def hue_from_text(s):
+    """Même calcul que hueFromText() côté client (unités UTF-16 comme charCodeAt)."""
+    h = 0
+    for ch in str(s):
+        o = ord(ch)
+        if o > 0xFFFF:
+            o = 0xD800 + ((o - 0x10000) >> 10)
+        h = (h * 31 + o) % 360
+    return h
+
+
+def book_cover(title):
+    """Image de la couverture générée (dégradé 165°, dos sombre) -> (bytes JPEG, emoji)."""
+    h = hue_from_text(title)
+    c1, c2 = (tuple(int(c[i:i + 2], 16) for i in (1, 3, 5)) for c in BOOK_PALETTE[h % len(BOOK_PALETTE)])
+    W, H = 1240, 1754
+    a = math.radians(165)
+    dx, dy = math.sin(a), -math.cos(a)
+    half = (abs(W * dx) + abs(H * dy)) / 2
+    small = Image.new("RGB", (124, 175))
+    px = small.load()
+    for y in range(175):
+        for x in range(124):
+            t = ((x * 10 - W / 2) * dx + (y * 10 - H / 2) * dy) / (2 * half) + 0.5
+            t = min(max(t, 0), 1)
+            px[x, y] = tuple(round(c1[k] + (c2[k] - c1[k]) * t) for k in range(3))
+    img = small.resize((W, H), Image.BILINEAR)
+    # Dos du livre : bande sombre puis reflet, comme .book-card::before
+    spine = 70
+    over = Image.new("RGBA", (W, H), (0, 0, 0, 0))
+    d = ImageDraw.Draw(over)
+    for x in range(spine):
+        t = x / spine
+        if t < 0.55:
+            k = t / 0.55
+            col = (round(255 * k), round(255 * k), round(255 * k), round(77 + (41 - 77) * k))
+        else:
+            k = (t - 0.55) / 0.45
+            col = (round(255 * (1 - k)), round(255 * (1 - k)), round(255 * (1 - k)), round(41 + (15 - 41) * k))
+        d.line([(x, 0), (x, H)], fill=col)
+    img = Image.alpha_composite(img.convert("RGBA"), over).convert("RGB")
+    buf = io.BytesIO()
+    img.save(buf, "JPEG", quality=90)
+    return buf.getvalue(), BOOK_EMOJIS[h % len(BOOK_EMOJIS)]
+
+
+def cover_palette(data):
+    """Couleur dominante de la couverture -> (fond pastel, couleur vive). None si indéterminable."""
+    try:
+        img = ImageOps.exif_transpose(Image.open(io.BytesIO(data))).convert("RGB")
+        img.thumbnail((96, 96))
+        q = img.quantize(colors=8, method=Image.Quantize.MEDIANCUT)
+        pal = q.getpalette()
+        counts = q.getcolors() or []
+        total = sum(c for c, _ in counts) or 1
+        best, best_score = None, -1
+        for count, i in counts:
+            r, g, b = (v / 255 for v in pal[i * 3:i * 3 + 3])
+            h, l, s = colorsys.rgb_to_hls(r, g, b)
+            if l < 0.12 or l > 0.95:
+                continue
+            score = (count / total) * (0.15 + s)
+            if score > best_score:
+                best, best_score = (h, l, s), score
+        if not best:
+            return None
+        h, _, s = best
+        sp = 0 if s < 0.08 else min(max(s, 0.35), 0.6)
+        to255 = lambda t: tuple(round(v * 255) for v in t)
+        return to255(colorsys.hls_to_rgb(h, 0.91, sp)), to255(colorsys.hls_to_rgb(h, 0.45, max(s, 0.5)))
+    except Exception:
+        return None
+
+
 def draw_image_contained(pdf, img, x, y, box_w, box_h):
     """Dessine l'image entière, centrée dans la boîte donnée."""
     buf, w, h = img
@@ -94,21 +187,79 @@ def draw_image_contained(pdf, img, x, y, box_w, box_h):
     pdf.image(buf, x=x + (box_w - dw) / 2, y=y + (box_h - dh) / 2, w=dw, h=dh)
 
 
-def draw_polaroid(pdf, img, x, y, box_w, box_h):
-    """Photo encadrée façon polaroïd (papier crème, marge basse plus large, ombre légère), comme dans l'application."""
+def draw_polaroid(pdf, img, x, y, box_w, box_h, angle=0, tape=None):
+    """Photo façon polaroïd légèrement inclinée, avec un morceau de ruban adhésif en haut."""
     buf, w, h = img
     side, top, bottom = 2.6, 2.6, 7.5
+    box_h -= 4
+    y += 2.5
     scale = min((box_w - 2 * side) / w, (box_h - top - bottom) / h)
     dw, dh = w * scale, h * scale
     fx, fy, fw, fh = x + (box_w - dw) / 2 - side, y + (box_h - dh - top - bottom) / 2, dw + 2 * side, dh + top + bottom
-    with pdf.local_context(fill_opacity=0.10):
+    cx, cy = fx + fw / 2, fy + fh / 2
+    with pdf.rotation(angle, x=cx, y=cy):
+        with pdf.local_context(fill_opacity=0.12):
+            pdf.set_fill_color(44, 38, 35)
+            pdf.rect(fx + 0.8, fy + 1.2, fw, fh, style="F", round_corners=True, corner_radius=1.2)
+        pdf.set_fill_color(255, 253, 249)
+        pdf.set_draw_color(*RULE)
+        pdf.set_line_width(0.2)
+        pdf.rect(fx, fy, fw, fh, style="DF", round_corners=True, corner_radius=1.2)
+        pdf.image(buf, x=fx + side, y=fy + top, w=dw, h=dh)
+        if tape:
+            draw_tape(pdf, cx, fy, tape, -6)
+
+
+def draw_tape(pdf, cx, cy, color, angle, w=16, h=5):
+    """Morceau de ruban adhésif semi-transparent centré en (cx, cy)."""
+    with pdf.rotation(angle, x=cx, y=cy):
+        with pdf.local_context(fill_opacity=0.55):
+            pdf.set_fill_color(*color)
+            pdf.rect(cx - w / 2, cy - h / 2, w, h, style="F")
+
+
+def sticker(pdf, x, y, text, bg, fg=(255, 255, 255), size=7.5, h=5.5):
+    """Pastille arrondie avec texte centré. Renvoie sa largeur."""
+    pdf.set_font("Helvetica", "B", size)
+    w = pdf.get_string_width(text) + 6
+    pdf.set_fill_color(*bg)
+    pdf.rect(x, y, w, h, style="F", round_corners=True, corner_radius=h / 2)
+    pdf.set_text_color(*fg)
+    pdf.set_xy(x, y)
+    pdf.cell(w, h, text, align="C")
+    return w
+
+
+def draw_wave(pdf, x, y, w, color):
+    """Petit soulignement ondulé."""
+    pdf.set_draw_color(*color)
+    pdf.set_line_width(0.7)
+    pts = [(x + i * w / 40, y + 1.1 * math.sin(i * w / 40 / 2.2)) for i in range(41)]
+    pdf.polyline(pts)
+
+
+def page_title(pdf, kicker, title, accent):
+    """Nouvelle page avec pastille, grand titre et vague."""
+    pdf.add_page()
+    pdf.cover_page = False
+    sticker(pdf, 20, 18, kicker, accent)
+    pdf.set_font("Times", "B", 26)
+    pdf.set_text_color(*INK)
+    pdf.set_xy(20, 26)
+    pdf.cell(0, 12, title)
+    draw_wave(pdf, 20, 41, 46, accent)
+    pdf.set_y(48)
+
+
+def card(pdf, x, y, w, h, accent):
+    """Carte blanche arrondie à bord coloré avec ombre légère."""
+    with pdf.local_context(fill_opacity=0.08):
         pdf.set_fill_color(44, 38, 35)
-        pdf.rect(fx + 0.8, fy + 1.2, fw, fh, style="F", round_corners=True, corner_radius=1.2)
-    pdf.set_fill_color(250, 246, 240)
-    pdf.set_draw_color(*RULE)
-    pdf.set_line_width(0.2)
-    pdf.rect(fx, fy, fw, fh, style="DF", round_corners=True, corner_radius=1.2)
-    pdf.image(buf, x=fx + side, y=fy + top, w=dw, h=dh)
+        pdf.rect(x + 0.9, y + 1.3, w, h, style="F", round_corners=True, corner_radius=4)
+    pdf.set_fill_color(255, 255, 255)
+    pdf.set_draw_color(*accent)
+    pdf.set_line_width(0.4)
+    pdf.rect(x, y, w, h, style="DF", round_corners=True, corner_radius=4)
 
 
 # --- Carte de l'itinéraire (tuiles OpenStreetMap + tracé dessiné avec Pillow) ---
@@ -218,6 +369,7 @@ class JournalPDF(FPDF):
         super().__init__(format="A4")
         self.trip_title = clean(title)
         self.cover_page = True
+        self.bg, self.accent, self.tape = (250, 246, 240), ACCENT, ACCENT
         self.show_numbers = opts["numbers"]
         self.set_margins(20, 20, 20)
         self.set_auto_page_break(True, margin=22)
@@ -257,21 +409,32 @@ class JournalPDF(FPDF):
         self.ln(6)
 
     def header(self):
-        pass
+        # Fond pastel (tiré de la couverture) sur toutes les pages sauf la couverture.
+        if self.page_no() > 1:
+            self.set_fill_color(*self.bg)
+            self.rect(0, 0, self.w, self.h, style="F")
 
     def footer(self):
         if self.cover_page:
             return
-        self.set_y(-14)
-        self.set_draw_color(*RULE)
-        self.line(20, self.get_y(), self.w - 20, self.get_y())
-        self.ln(2)
+        y = self.h - 14
+        self.set_draw_color(*mix(self.accent, 0.5))
+        self.set_line_width(0.3)
+        self.set_dash_pattern(dash=0.8, gap=1.2)
+        self.line(20, y, self.w - 20, y)
+        self.set_dash_pattern()
+        self.set_xy(20, y + 2)
         self.set_font("Helvetica", "", 8)
         self.set_text_color(*MUTED)
-        self.cell(0, 5, self.trip_title, align="L")
+        self.cell(120, 5, self.trip_title, align="L")
         if self.show_numbers:
-            self.set_x(20)
-            self.cell(0, 5, str(self.page_no() - 1), align="R")
+            n = str(self.page_no() - 1)
+            self.set_fill_color(*self.accent)
+            self.circle(x=self.w - 23, y=y + 4.5, radius=3.2, style="F")
+            self.set_font("Helvetica", "B", 7.5)
+            self.set_text_color(255, 255, 255)
+            self.set_xy(self.w - 26.2, y + 2)
+            self.cell(6.4, 5, n, align="C")
 
 
 def normalize_options(raw) -> dict:
@@ -305,18 +468,8 @@ def _bookings_pages(pdf, bookings, images, ACCENT):
     page_w = pdf.w - 40
 
     def header():
-        pdf.add_page()
-        pdf.cover_page = False
-        pdf.set_text_color(*ACCENT)
-        pdf.set_font("Helvetica", "B", 9)
-        pdf.cell(0, 6, tr("RESERVATIONS"), new_x="LMARGIN", new_y="NEXT")
-        pdf.set_text_color(*INK)
-        pdf.set_font("Times", "B", 24)
-        pdf.cell(0, 12, tr("Réservations"), new_x="LMARGIN", new_y="NEXT")
+        page_title(pdf, tr("RESERVATIONS"), tr("Réservations"), ACCENT)
         pdf.ln(2)
-        pdf.set_draw_color(*RULE)
-        pdf.line(20, pdf.get_y(), pdf.w - 20, pdf.get_y())
-        pdf.ln(6)
 
     header()
     for b in sorted(bookings, key=lambda x: x.get("start_datetime") or ""):
@@ -331,9 +484,7 @@ def _bookings_pages(pdf, bookings, images, ACCENT):
         if pdf.get_y() + card_h > pdf.h - 22:
             header()
         x, y = 20, pdf.get_y()
-        pdf.set_fill_color(250, 246, 240)
-        pdf.set_draw_color(*RULE)
-        pdf.rect(x, y, page_w, card_h, style="DF", round_corners=True, corner_radius=3)
+        card(pdf, x, y, page_w, card_h, ACCENT)
         text_w = page_w - 12 - (36 if img else 0)
         pdf.set_xy(x + 6, y + 4)
         pdf.set_text_color(*ACCENT)
@@ -352,7 +503,7 @@ def _bookings_pages(pdf, bookings, images, ACCENT):
             buf, w, h = img
             scale = min(30 / w, (card_h - 10) / h)
             pdf.image(buf, x=x + page_w - 36 + (30 - w * scale) / 2, y=y + 5, w=w * scale, h=h * scale)
-        pdf.set_y(y + card_h + 4)
+        pdf.set_y(y + card_h + 6)
 
 
 def _km(a, b):
@@ -362,18 +513,8 @@ def _km(a, b):
 
 
 def _summary_page(pdf, ordered, activities, expenses, photos, day_info, day_dates, trip, ACCENT):
-    pdf.add_page()
-    pdf.cover_page = False
-    pdf.set_text_color(*ACCENT)
-    pdf.set_font("Helvetica", "B", 9)
-    pdf.cell(0, 6, tr("BILAN"), new_x="LMARGIN", new_y="NEXT")
-    pdf.set_text_color(*INK)
-    pdf.set_font("Times", "B", 24)
-    pdf.cell(0, 12, tr("Bilan du voyage"), new_x="LMARGIN", new_y="NEXT")
+    page_title(pdf, tr("BILAN"), tr("Bilan du voyage"), ACCENT)
     pdf.ln(2)
-    pdf.set_draw_color(*RULE)
-    pdf.line(20, pdf.get_y(), pdf.w - 20, pdf.get_y())
-    pdf.ln(6)
     km = sum(_km(ordered[i], ordered[i + 1]) for i in range(len(ordered) - 1))
     n_photos = sum(len(photos.get(e["id"], [])) for e in ordered)
     stats = [(tr("Jours"), len(day_dates)), (tr("Étapes"), len(ordered)), (tr("Activités"), len(activities)),
@@ -382,24 +523,21 @@ def _summary_page(pdf, ordered, activities, expenses, photos, day_info, day_date
     top = pdf.get_y()
     for i, (label, value) in enumerate(stats):
         x, y = 20 + (i % 3) * (col_w + 6), top + (i // 3) * 24
-        pdf.set_fill_color(250, 246, 240)
-        pdf.set_draw_color(*RULE)
-        pdf.rect(x, y, col_w, 20, style="DF", round_corners=True, corner_radius=2)
+        card(pdf, x, y, col_w, 20, ACCENT)
         pdf.set_xy(x + 4, y + 3)
         pdf.set_text_color(*MUTED)
         pdf.set_font("Helvetica", "", 8)
         pdf.cell(col_w - 8, 5, clean(label), new_x="LEFT", new_y="NEXT")
         pdf.set_x(x + 4)
-        pdf.set_text_color(*INK)
-        pdf.set_font("Times", "B", 16)
-        pdf.cell(col_w - 8, 8, clean(str(value)))
+        pdf.set_text_color(*ACCENT)
+        pdf.set_font("Times", "B", 18)
+        pdf.cell(col_w - 8, 9, clean(str(value)))
     pdf.set_y(top + 52)
 
     def section(title):
-        pdf.set_x(20)
-        pdf.set_text_color(*ACCENT)
-        pdf.set_font("Helvetica", "B", 9)
-        pdf.cell(0, 7, title, new_x="LMARGIN", new_y="NEXT")
+        y = pdf.get_y()
+        sticker(pdf, 20, y, title, ACCENT)
+        pdf.set_xy(20, y + 8)
         pdf.set_text_color(*INK)
         pdf.set_font("Helvetica", "", 10)
 
@@ -468,15 +606,10 @@ def draw_banner(pdf, x, y, w, h, color):
 
 
 def draw_frame(pdf, x, y, w, h, label, accent):
-    pdf.set_fill_color(255, 255, 255)
-    pdf.set_draw_color(*accent)
-    pdf.set_line_width(0.35)
-    pdf.rect(x, y, w, h, style="DF")
+    """Cadre blanc arrondi ; l'étiquette est une pastille posée à cheval sur le bord haut."""
+    card(pdf, x, y, w, h, accent)
     if label:
-        pdf.set_xy(x + 3, y + 2)
-        pdf.set_text_color(*accent)
-        pdf.set_font("Helvetica", "B", 8)
-        pdf.cell(w - 6, 5, label, new_x="LEFT", new_y="NEXT")
+        sticker(pdf, x + 5, y - 2.75, label, accent)
 
 
 def draw_weather(pdf, kind, cx, cy, r, color):
@@ -525,7 +658,7 @@ def draw_ruled_text(pdf, x, y, w, h, text, size_max, line_color):
     size = size_max
     while True:
         line_h = max(size * 0.5 + 1.8, 5.5)
-        pdf.set_font("Times", "", size)
+        pdf.set_font("Helvetica", "", size)
         lines = pdf.multi_cell(w - 2 * pad, line_h, text, dry_run=True, output="LINES") if text else []
         rows = int(h // line_h)
         if len(lines) <= rows or size <= 7:
@@ -535,10 +668,12 @@ def draw_ruled_text(pdf, x, y, w, h, text, size_max, line_color):
         lines = lines[:max(rows, 1)]
         lines[-1] = lines[-1].rstrip() + "..."
     pdf.set_draw_color(*line_color)
-    pdf.set_line_width(0.2)
+    pdf.set_line_width(0.25)
+    pdf.set_dash_pattern(dash=0.8, gap=1.2)
     for k in range(rows):
         ly = y + (k + 1) * line_h
         pdf.line(x + pad, ly, x + w - pad, ly)
+    pdf.set_dash_pattern()
     pdf.set_text_color(*INK)
     for k, line in enumerate(lines):
         pdf.set_xy(x + pad, y + k * line_h)
@@ -564,24 +699,31 @@ def photo_layout(imgs, box_w, box_h, gap=3):
 def _entry_page(pdf, e, idx, total, imgs, acts, day_info, opts, ACCENT, base_size):
     pdf.add_page()
     pdf.cover_page = False
-    pdf.set_fill_color(*mix(ACCENT, 0.9))
-    pdf.rect(0, 0, PAGE_W, PAGE_H, style="F")
     rule = mix(ACCENT, 0.55)
 
-    # Bandeau
-    draw_banner(pdf, M, 12, 100, 20, ACCENT)
-    pdf.set_xy(M + 106, 12)
-    pdf.set_text_color(*ACCENT)
-    pdf.set_font("Helvetica", "B", 9)
-    pdf.cell(BOX_W - 106, 5, tr("ETAPE {n} / {total}", n=idx, total=total), align="R", new_x="LEFT", new_y="NEXT")
-    pdf.set_xy(M + 106, 18)
-    pdf.set_text_color(*INK)
+    # Cadre titre : silhouettes en filigrane, pastille numérotée, titre de l'étape
+    ty, th = 9, 30
+    draw_frame(pdf, M, ty, BOX_W, th, "", ACCENT)
+    with pdf.local_context(stroke_opacity=0.22):
+        draw_banner(pdf, M + 30, ty + 5, BOX_W - 36, th - 9, ACCENT)
+    cx, cy = M + 14, ty + th / 2
+    pdf.set_fill_color(*ACCENT)
+    pdf.circle(x=cx, y=cy, radius=9, style="F")
     pdf.set_font("Times", "B", 16)
-    pdf.cell(BOX_W - 106, 8, fit_text(pdf, pdf.trip_title, BOX_W - 106), align="R", new_x="LEFT", new_y="NEXT")
+    pdf.set_text_color(255, 255, 255)
+    pdf.set_xy(cx - 9, cy - 4.5)
+    pdf.cell(18, 9, str(idx), align="C")
+    sticker(pdf, M + 5, ty - 2.75, tr("ETAPE {n} / {total}", n=idx, total=total), ACCENT)
+    title = clean(e.get("title")).strip() or clean(e.get("location_name")).strip()
+    pdf.set_font("Times", "B", 22)
+    pdf.set_text_color(*INK)
+    tw = BOX_W - 36
+    pdf.set_xy(M + 28, ty + (th - 10) / 2)
+    pdf.cell(tw, 10, fit_text(pdf, title, tw), align="C")
 
     # Date et lieu
     half = (BOX_W - 4) / 2
-    y = 38
+    y = 45
     when = clean(long_date(e.get("date") or ""))
     time_txt = time_label(e.get("time"))
     place = clean(e.get("location_name")).strip()
@@ -592,32 +734,27 @@ def _entry_page(pdf, e, idx, total, imgs, acts, day_info, opts, ACCENT, base_siz
     )):
         x = M + col * (half + 4)
         draw_frame(pdf, x, y, half, 16, label, ACCENT)
-        pdf.set_xy(x + 3, y + 8)
+        pdf.set_xy(x + 4, y + 5.5)
         pdf.set_text_color(*INK)
-        pdf.set_font("Helvetica", "", 10)
-        pdf.cell(half - 6, 6, fit_text(pdf, value, half - 6), new_x="LEFT", new_y="NEXT")
+        pdf.set_font("Helvetica", "", 10.5)
+        pdf.cell(half - 8, 7, fit_text(pdf, value, half - 8), new_x="LEFT", new_y="NEXT")
 
     # Géométrie : photos en bas, météo/activités au milieu, récit au-dessus
     bottom = PAGE_H - 18
     show_tags = opts["tags"]
     row_h = 46
     photos_h = 78 if imgs else 0
-    did_y = y + 16 + 4
-    row_y = bottom - photos_h - (4 if imgs else 0) - row_h
-    did_h = row_y - 4 - did_y
+    did_y = y + 16 + 6
+    row_y = bottom - photos_h - (6 if imgs else 0) - row_h
+    did_h = row_y - 6 - did_y
 
     # Ce qu'on a fait
     draw_frame(pdf, M, did_y, BOX_W, did_h, tr("CE QU'ON A FAIT"), ACCENT)
-    pdf.set_xy(M + 3, did_y + 8)
-    pdf.set_text_color(*INK)
-    pdf.set_font("Times", "B", 15)
-    title = clean(e.get("title")).strip()
-    pdf.cell(BOX_W - 6, 8, fit_text(pdf, title, BOX_W - 6), new_x="LEFT", new_y="NEXT")
     paragraphs = []
     if day_info.get("notes") and idx_first(e, day_info):
         paragraphs.append(clean(day_info["notes"]).strip())
     paragraphs.append(clean(e.get("content")).strip())
-    draw_ruled_text(pdf, M, did_y + 17, BOX_W, did_h - 19, "\n\n".join(p for p in paragraphs if p), base_size, rule)
+    draw_ruled_text(pdf, M + 1, did_y + 5, BOX_W - 2, did_h - 7, "\n\n".join(p for p in paragraphs if p), base_size, rule)
 
     # Météo / ressenti
     saw_x, saw_w = M, BOX_W
@@ -630,31 +767,32 @@ def _entry_page(pdf, e, idx, total, imgs, acts, day_info, opts, ACCENT, base_siz
         for k, kind in enumerate(WEATHER_LABELS):
             cx = M + 3 + cell * k + cell / 2
             on = kind == weather
-            draw_weather(pdf, kind, cx, row_y + 18, 4.2, ACCENT if on else rule)
-            pdf.set_xy(cx - cell / 2, row_y + 26)
+            draw_weather(pdf, kind, cx, row_y + 16, 4.2, ACCENT if on else rule)
+            pdf.set_xy(cx - cell / 2, row_y + 23.5)
             pdf.set_font("Helvetica", "", 6)
             pdf.set_text_color(*(INK if on else MUTED))
             pdf.cell(cell, 4, tr(WEATHER_LABELS[kind]), align="C", new_x="LEFT", new_y="NEXT")
         if mood in MOOD_LABELS:
-            pdf.set_xy(M + 3, row_y + 35)
+            pdf.set_xy(M + 4, row_y + 33)
             pdf.icon_tags([(MOOD_ICONS[mood], tr(MOOD_LABELS[mood]))], ACCENT, size=9)
         saw_x, saw_w = M + wx_w + 4, BOX_W - wx_w - 4
 
     # On a vu (activités de l'étape)
     draw_frame(pdf, saw_x, row_y, saw_w, row_h, tr("ON A VU"), ACCENT)
     items = [((time_label(a.get("time")) + "  " if a.get("time") else "") + clean(a.get("title")).strip()) for a in acts]
-    draw_ruled_text(pdf, saw_x, row_y + 9, saw_w, row_h - 11, "\n".join(items), 9.5, rule)
+    draw_ruled_text(pdf, saw_x + 1, row_y + 5, saw_w - 2, row_h - 7, "\n".join(items), 9.5, rule)
 
     # Photos
     if imgs:
-        py = row_y + row_h + 4
-        draw_frame(pdf, M, py, BOX_W, photos_h, "", ACCENT)
-        inner_x, inner_y, inner_w, inner_h = M + 3, py + 3, BOX_W - 6, photos_h - 6
+        py = row_y + row_h + 6
+        inner_x, inner_y, inner_w, inner_h = M + 2, py, BOX_W - 4, photos_h
         cols, rows = photo_layout(imgs, inner_w, inner_h)
-        gap = 3
+        gap = 4
         cw, ch = (inner_w - (cols - 1) * gap) / cols, (inner_h - (rows - 1) * gap) / rows
         for i, img in enumerate(imgs):
-            draw_polaroid(pdf, img, inner_x + (i % cols) * (cw + gap), inner_y + (i // cols) * (ch + gap), cw, ch)
+            angle = (2 if i % 2 == 0 else -2) * (1 if (i // cols) % 2 == 0 else -1)
+            draw_polaroid(pdf, img, inner_x + (i % cols) * (cw + gap), inner_y + (i // cols) * (ch + gap), cw, ch,
+                          angle=angle, tape=pdf.tape)
 
 
 def idx_first(e, day_info):
@@ -674,11 +812,19 @@ def build_pdf(trip: dict, entries: list, cover_bytes, photos: dict, map_image=No
         map_image = None
     pdf = JournalPDF(trip["title"], opts)
     pdf.set_auto_page_break(False)
+    # Couverture du livre : image choisie par l'utilisateur, sinon couverture « toile » générée
+    cover = prepare_cover(cover_bytes) if cover_bytes else None
+    book_emoji = None
+    if not cover:
+        cover_bytes, book_emoji = book_cover(trip["title"])
+        cover = prepare_cover(cover_bytes)
+    palette = cover_palette(cover_bytes) if cover_bytes else None
+    pdf.bg, pdf.tape = palette or (mix(ACCENT, 0.88), ACCENT)
+    pdf.accent = ACCENT
     pdf.add_page()
     page_w = pdf.w - 40
 
     # --- Couverture : image entière, titre superposé en bas ---
-    cover = prepare_image(cover_bytes, 1600) if cover_bytes else None
     start, end = trip.get("start_date"), trip.get("end_date")
     if start and end:
         dates = f"{short_date(start)}  -  {short_date(end)}"
@@ -692,57 +838,61 @@ def build_pdf(trip: dict, entries: list, cover_bytes, photos: dict, map_image=No
         steps = tr("{n} jours" if n_days > 1 else "{n} jour", n=n_days) + f"  -  {steps}"
     title_text = clean(trip["title"])
 
-    def title_lines(width):
-        pdf.set_font("Times", "B", 32)
-        return len(pdf.multi_cell(width, 13, title_text, dry_run=True, output="LINES"))
-
+    # Couverture pleine page, puis carte de titre façon carnet
     if cover:
-        _, cw, ch = cover
-        img_h = min(pdf.w * ch / cw, pdf.h)
-        img_w = img_h * cw / ch
-        img_x = (pdf.w - img_w) / 2
-        pdf.image(cover[0], x=img_x, y=0, w=img_w, h=img_h)
-        text_w = max(img_w - 40, 60)
-        text_x = img_x + 20
-        band_h = min(img_h, 28 + title_lines(text_w) * 13 + (7 if dates else 0) + 7)
-        band_y = img_h - band_h
-        with pdf.local_context(fill_opacity=0.62):
-            pdf.set_fill_color(0, 0, 0)
-            pdf.rect(img_x, band_y, img_w, band_h, style="F")
-        pdf.set_xy(text_x, band_y + 8)
-        pdf.set_text_color(255, 255, 255)
-        pdf.set_font("Helvetica", "B", 9)
-        pdf.cell(text_w, 6, "SELFTRAIL", new_x="LEFT", new_y="NEXT")
-        pdf.set_font("Times", "B", 32)
-        pdf.multi_cell(text_w, 13, title_text, new_x="LEFT", new_y="NEXT")
-        pdf.ln(2)
-        pdf.set_font("Helvetica", "", 11)
-        if dates:
-            pdf.cell(text_w, 7, dates, new_x="LEFT", new_y="NEXT")
-        pdf.cell(text_w, 7, steps, new_x="LEFT", new_y="NEXT")
-        pdf.set_x(20)
+        pdf.image(cover[0], x=0, y=0, w=pdf.w, h=pdf.h)
     else:
+        pdf.set_fill_color(*pdf.bg)
+        pdf.rect(0, 0, pdf.w, pdf.h, style="F")
+    if book_emoji:
+        # Liseré cousu, grand emoji et ruban de la couverture générée (.book-placeholder)
+        with pdf.local_context(stroke_opacity=0.55):
+            pdf.set_draw_color(255, 255, 255)
+            pdf.set_line_width(0.6)
+            pdf.set_dash_pattern(dash=3, gap=2)
+            pdf.rect(22, 12, pdf.w - 34, pdf.h - 24, style="D", round_corners=True, corner_radius=8)
+            pdf.set_dash_pattern()
+        if pdf.has_emoji:
+            FPDF.set_font(pdf, "emoji", "", 150)
+            y = pdf.h * 0.18
+            with pdf.local_context(fill_opacity=0.25, text_color=(0, 0, 0)):
+                pdf.set_xy(1.5, y + 2.5)
+                pdf.cell(pdf.w, 55, book_emoji, align="C")
+            pdf.set_text_color(255, 255, 255)
+            pdf.set_xy(0, y)
+            pdf.cell(pdf.w, 55, book_emoji, align="C")
+        rx, rw, rh = pdf.w - 16 - 14, 14, 34
+        with pdf.local_context(fill_opacity=0.25):
+            pdf.set_fill_color(0, 0, 0)
+            pdf.polygon([(rx + 0.6, 0), (rx + rw + 0.6, 0), (rx + rw + 0.6, rh + 1), (rx + rw / 2 + 0.6, rh * 0.78 + 1), (rx + 0.6, rh + 1)], style="F")
         pdf.set_fill_color(*ACCENT)
-        pdf.rect(0, 0, pdf.w, 150, style="F")
-        pdf.set_y(168)
-        pdf.set_text_color(*ACCENT)
-        pdf.set_font("Helvetica", "B", 9)
-        pdf.cell(0, 6, "SELFTRAIL", new_x="LMARGIN", new_y="NEXT")
-        pdf.ln(2)
-        pdf.set_text_color(*INK)
-        pdf.set_font("Times", "B", 32)
-        pdf.multi_cell(0, 13, title_text, new_x="LMARGIN", new_y="NEXT")
-        pdf.ln(3)
-        pdf.set_draw_color(*ACCENT)
-        pdf.set_line_width(0.8)
-        pdf.line(20, pdf.get_y(), 45, pdf.get_y())
-        pdf.set_line_width(0.2)
-        pdf.ln(5)
-        pdf.set_text_color(*MUTED)
-        pdf.set_font("Helvetica", "", 11)
-        if dates:
-            pdf.cell(0, 7, dates, new_x="LMARGIN", new_y="NEXT")
-        pdf.cell(0, 7, steps, new_x="LMARGIN", new_y="NEXT")
+        pdf.polygon([(rx, 0), (rx + rw, 0), (rx + rw, rh), (rx + rw / 2, rh * 0.78), (rx, rh)], style="F")
+    card_x, card_w, pad = 18, pdf.w - 36, 8
+    text_w = card_w - 2 * pad
+    pdf.set_font("Times", "B", 32)
+    n_lines = len(pdf.multi_cell(text_w, 13, title_text, dry_run=True, output="LINES"))
+    card_h = pad + 8 + n_lines * 13 + 3 + (7 if dates else 0) + 7 + pad
+    card_y = pdf.h - 22 - card_h
+    with pdf.local_context(fill_opacity=0.15):
+        pdf.set_fill_color(0, 0, 0)
+        pdf.rect(card_x + 1.2, card_y + 1.8, card_w, card_h, style="F", round_corners=True, corner_radius=6)
+    with pdf.local_context(fill_opacity=0.92):
+        pdf.set_fill_color(255, 255, 255)
+        pdf.rect(card_x, card_y, card_w, card_h, style="F", round_corners=True, corner_radius=6)
+    draw_tape(pdf, card_x + 10, card_y, pdf.tape, -35, w=26, h=7)
+    draw_tape(pdf, card_x + card_w - 10, card_y, pdf.tape, 35, w=26, h=7)
+    sticker(pdf, card_x + pad, card_y + pad, "SELFTRAIL", ACCENT)
+    pdf.set_xy(card_x + pad, card_y + pad + 8)
+    pdf.set_text_color(*INK)
+    pdf.set_font("Times", "B", 32)
+    pdf.multi_cell(text_w, 13, title_text, new_x="LEFT", new_y="NEXT")
+    pdf.ln(3)
+    pdf.set_x(card_x + pad)
+    pdf.set_text_color(*MUTED)
+    pdf.set_font("Helvetica", "", 11)
+    if dates:
+        pdf.cell(text_w, 7, dates, new_x="LEFT", new_y="NEXT")
+    pdf.cell(text_w, 7, steps, new_x="LEFT", new_y="NEXT")
 
     # --- Journal ---
     ordered = sorted(entries, key=lambda e: (e.get("date") or "", e.get("position") or 0, e["id"]))
@@ -766,22 +916,13 @@ def build_pdf(trip: dict, entries: list, cover_bytes, photos: dict, map_image=No
         pdf.cell(0, 8, tr("Aucune étape dans ce voyage."))
     bottom = pdf.h - 22
     if ordered and map_image:
-        pdf.add_page()
-        pdf.cover_page = False
-        pdf.set_text_color(*ACCENT)
-        pdf.set_font("Helvetica", "B", 9)
-        pdf.cell(0, 6, tr("ITINERAIRE"), new_x="LMARGIN", new_y="NEXT")
-        pdf.set_text_color(*INK)
-        pdf.set_font("Times", "B", 24)
-        pdf.cell(0, 12, tr("Le parcours du voyage"), new_x="LMARGIN", new_y="NEXT")
+        page_title(pdf, tr("ITINERAIRE"), tr("Le parcours du voyage"), ACCENT)
         pdf.ln(2)
-        pdf.set_draw_color(*RULE)
-        pdf.line(20, pdf.get_y(), pdf.w - 20, pdf.get_y())
-        pdf.ln(6)
         map_h = page_w * MAP_H / MAP_W
         y = pdf.get_y()
+        card(pdf, 18, y - 2, page_w + 4, map_h + 4, ACCENT)
         pdf.image(io.BytesIO(map_image), x=20, y=y, w=page_w, h=map_h)
-        pdf.set_y(y + map_h + 6)
+        pdf.set_y(y + map_h + 8)
         col_w, row_h = (page_w - 6) / 2, 5
         rows = max(int((bottom - pdf.get_y()) // row_h), 1)
         shown = ordered if len(ordered) <= rows * 2 else ordered[:rows * 2 - 1]
