@@ -77,8 +77,12 @@
         }
         .navbar-title { font-size: 17px; font-weight: 600; max-width: 55%; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
         .detail-hero { max-width: 960px; margin: 0 auto; padding: 16px 20px 4px; }
-        .detail-hero h2 { font-size: 30px; font-weight: 700; letter-spacing: -0.02em; line-height: 1.15; }
-        .detail-hero .dates { color: var(--muted); font-size: 15px; margin-top: 4px; }
+        /* Barre d'un voyage : titre et dates centrés entre le bouton retour et le menu */
+        .navbar.trip-bar { display: grid; grid-template-columns: 1fr minmax(0, auto) 1fr; gap: 8px; padding-right: 16px; }
+        .trip-bar > .pill-btn { justify-self: start; }
+        .trip-bar-center { min-width: 0; text-align: center; }
+        .trip-bar-center .navbar-title { display: block; max-width: none; font-size: 28px; font-weight: 700; letter-spacing: -0.01em; line-height: 1.15; }
+        .trip-bar-dates { color: var(--muted); font-size: 12px; line-height: 1.3; margin-top: 1px; }
         .detail-hero .item-actions { margin-top: 12px; }
 
         /* Contrôles */
@@ -389,14 +393,15 @@
 
 <!-- ==================== PAGE 2 : DÉTAIL D'UN VOYAGE ==================== -->
 <div id="page-trip-detail" style="display:none;">
-    <div class="navbar">
+    <div class="navbar trip-bar">
         <button class="pill-btn" onclick="goHome()">‹ Voyages</button>
-        <span class="navbar-title" id="detailTitleBar"></span>
-        <span style="width:72px;"></span>
+        <div class="trip-bar-center">
+            <span class="navbar-title" id="detailTitleBar"></span>
+            <div id="detailDates" class="trip-bar-dates"></div>
+        </div>
+        <span style="width:58px;"></span>
     </div>
     <div class="detail-hero">
-        <h2 id="detailTitle">Voyage</h2>
-        <div id="detailDates" class="dates"></div>
         <div class="item-actions">
             <button class="secondary icon-btn" onclick="toggleEditTripBox()">Modifier</button>
             <button class="pdf-btn icon-btn" onclick="togglePdfBox()">📄 Exporter en PDF</button>
@@ -1515,10 +1520,14 @@ async function openTrip(tripId) {
 }
 
 function refreshTripHeader() {
-    document.getElementById('detailTitle').textContent = currentTrip.title;
     document.getElementById('detailTitleBar').textContent = currentTrip.title;
-    const dates = fmtRange(currentTrip.start_date, currentTrip.end_date);
-    document.getElementById('detailDates').textContent = dates || "Dates non précisées";
+    let dates = fmtRange(currentTrip.start_date, currentTrip.end_date);
+    const start = new Date(`${currentTrip.start_date}T12:00:00`), end = new Date(`${currentTrip.end_date}T12:00:00`);
+    if (!isNaN(start) && !isNaN(end) && end >= start) {
+        const n = Math.round((end - start) / 86400000) + 1;  // durée en jours, bornes incluses
+        dates += ' · ' + tr(n > 1 ? '{n} jours' : '{n} jour', { n });
+    }
+    document.getElementById('detailDates').textContent = dates || tr("Dates non précisées");
     applyEntryDateBounds();
 }
 

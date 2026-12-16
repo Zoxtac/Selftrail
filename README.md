@@ -147,7 +147,7 @@ Les données existantes restent valides : les anciennes fiches de jour (titre, r
 
 ## Charte graphique, polices et export PDF
 
-L'interface reprend la charte Selftrail : papier aquarelle, encre, terracotta / sauge / azur / ocre, photos en polaroïds, épingles de carte. Navigation par barre d'onglets (5 onglets sur une page de voyage) : **Carte** (ajout d'étapes), **Journal** (ruban de jours, étapes, activités, dépenses), **Réservations**, **Budget**, **Bilan**. Les réglages et la sauvegarde sont accessibles via le menu ☰ en haut à droite de toutes les pages.
+L'interface reprend la charte Selftrail : papier aquarelle, encre, terracotta / sauge / azur / ocre, photos en polaroïds, épingles de carte. Navigation par barre d'onglets (5 onglets sur une page de voyage) : **Carte** (ajout d'étapes), **Journal** (ruban de jours, étapes, activités, dépenses), **Réservations**, **Budget**, **Bilan**. Sur une page de voyage, la barre du haut affiche au centre le titre du voyage et, en dessous en plus petit, ses dates et sa durée en jours, entre le bouton « ‹ Voyages » et le menu. Les réglages et la sauvegarde sont accessibles via le menu ☰ en haut à droite de toutes les pages.
 
 ### Réglages (langue, température, heure)
 
