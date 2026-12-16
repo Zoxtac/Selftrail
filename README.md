@@ -12,7 +12,7 @@ app/                     Code de l'application
   export_pdf.py          Export PDF du journal
   pdf_fonts.py           Catalogue des polices/options du PDF et téléchargement des polices
   index.html, sw.js      Interface PWA et service worker
-  static/                Leaflet, pdf.js et icônes PWA (icons/ : 180/192/512 px + icon-source.png, l'originale 1254 px)
+  static/                Leaflet, pdf.js et icônes PWA (icons/ : 180/192/512 px)
 install-journal.sh       Installation / mise à jour dans le LXC
 requirements.txt         Dépendances Python
 ```
