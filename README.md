@@ -14,6 +14,7 @@ app/                     Code de l'application
   index.html, sw.js      Interface PWA et service worker
   static/                Leaflet, pdf.js et icônes PWA (icons/ : 180/192/512 px)
 install-journal.sh       Installation / mise à jour dans le LXC
+update-selftrail.sh      Script root de mise à jour depuis l'application (installé par install-journal.sh)
 requirements.txt         Dépendances Python
 ```
 
@@ -83,6 +84,19 @@ cd selftrail && git pull && sudo ./install-journal.sh
 
 La configuration, les données et le certificat sont conservés (Entrée pour garder les valeurs actuelles).
 Si le domaine ou l'IP change, ajouter `--force-cert` pour régénérer le certificat (mode `generer` uniquement).
+
+### Mise à jour depuis l'application
+
+Menu ☰ > **Mise à jour**. L'application interroge la dernière **release GitHub** du dépôt `Zoxtac/Selftrail` (au démarrage, puis toutes les 6 h ; connexion nécessaire). Si une version plus récente existe, une pastille rouge apparaît sur l'entrée du menu et une fenêtre l'annonce (une seule fois par version).
+
+1. **Télécharger la sauvegarde** : le même fichier que Menu ☰ > Sauvegarde est téléchargé dans le navigateur. Le bouton de mise à jour n'est actif qu'après ce téléchargement.
+2. **Mettre à jour maintenant** : le serveur télécharge la release, remplace le code, redémarre le service, puis la page se recharge automatiquement.
+
+Sécurité : le service web reste sans droits root. Il dépose seulement un fichier `update-request` dans `data/` ; une unité systemd root (`carnets-de-voyage-update.path`) lance alors `/opt/carnets-de-voyage/update.sh`, qui **relit lui-même** la dernière release (le contenu du fichier est ignoré), n'accepte qu'un tag `vX.Y.Z` du dépôt ci-dessus et télécharge l'archive en HTTPS. Les données, `.env`, certificats et polices ne sont pas touchés.
+
+Filets de sécurité : copie de la base avant remplacement dans `data/backups/avant-maj-<version>-<date>.db` (les 5 dernières sont conservées) ; si les dépendances ne s'installent pas ou si le service ne répond plus après le redémarrage, l'ancienne version est remise en place automatiquement. Le service de mise à jour est installé par `install-journal.sh` : lancer une fois `git pull && sudo ./install-journal.sh` pour l'activer sur une installation existante. Le script d'installation (nginx, certificats, unités systemd) n'est pas rejoué par une mise à jour depuis l'application : relancer `install-journal.sh` si une release l'indique.
+
+La version affichée est celle du fichier `app/VERSION`, mise à jour automatiquement par le script à partir du tag de la release.
 
 ### Mode non interactif
 

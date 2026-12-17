@@ -5,6 +5,7 @@ import json
 import shutil
 import tempfile
 import threading
+import time
 import zipfile
 from datetime import datetime, timezone
 import asyncio
@@ -1067,6 +1068,101 @@ def remove_quietly(path: str):
             os.remove(path)
     except OSError:
         pass
+
+
+# --- MISE À JOUR DEPUIS L'APPLICATION ---
+# Le service web n'a aucun droit root : il détecte la dernière release GitHub et dépose un fichier « demande ».
+# Une unité systemd root (update-selftrail.sh, installée par install-journal.sh) applique alors la mise à jour.
+RELEASE_REPO = "Zoxtac/Selftrail"
+RELEASE_API = f"https://api.github.com/repos/{RELEASE_REPO}/releases/latest"
+UPDATER_ENABLED = os.getenv("SELFTRAIL_UPDATER") == "1"
+VERSION_RE = re.compile(r"^v?(\d{1,4})\.(\d{1,4})\.(\d{1,4})$")
+UPDATE_REQUEST = "update-request"
+UPDATE_STATUS = "update-status.json"
+release_cache = {"at": 0.0, "ok": False, "data": None}
+release_lock = asyncio.Lock()
+
+
+def parse_version(text) -> Optional[tuple]:
+    m = VERSION_RE.match(str(text or "").strip())
+    return tuple(int(g) for g in m.groups()) if m else None
+
+
+def current_version() -> str:
+    try:
+        with open(os.path.join(APP_DIR, "VERSION"), encoding="utf-8") as f:
+            v = f.read().strip()
+        return v if parse_version(v) else "0.0.0"
+    except OSError:
+        return "0.0.0"
+
+
+async def latest_release() -> Optional[dict]:
+    """Dernière release publiée (mise en cache : 1 h en cas de succès, 5 min en cas d'échec)."""
+    async with release_lock:
+        age = time.time() - release_cache["at"]
+        if release_cache["at"] and age < (3600 if release_cache["ok"] else 300):
+            return release_cache["data"]
+        data = None
+        try:
+            async with httpx.AsyncClient(timeout=6) as client:
+                r = await client.get(RELEASE_API, headers={"Accept": "application/vnd.github+json",
+                                                           "User-Agent": "Selftrail-updater"})
+            if r.status_code == 200:
+                j = r.json()
+                if parse_version(j.get("tag_name")) and not j.get("draft") and not j.get("prerelease"):
+                    data = {"tag": j["tag_name"], "version": j["tag_name"].lstrip("v"),
+                            "notes": str(j.get("body") or "")[:2000],
+                            "url": f"https://github.com/{RELEASE_REPO}/releases/tag/{j['tag_name']}"}
+        except (httpx.HTTPError, ValueError):
+            data = None
+        release_cache.update(at=time.time(), ok=data is not None, data=data)
+        return data
+
+
+def read_update_status() -> Optional[dict]:
+    try:
+        with open(os.path.join(data_dir(), UPDATE_STATUS), encoding="utf-8") as f:
+            st = json.load(f)
+        return {"state": str(st.get("state", "")), "tag": str(st.get("tag", "")),
+                "message": str(st.get("message", ""))[:200]}
+    except (OSError, ValueError):
+        return None
+
+
+def update_pending() -> bool:
+    st = read_update_status()
+    return os.path.exists(os.path.join(data_dir(), UPDATE_REQUEST)) or bool(st and st["state"] == "running")
+
+
+@app.get("/api/version")
+async def get_version(refresh: bool = False):
+    if refresh:
+        release_cache["at"] = 0.0
+    cur = current_version()
+    rel = await latest_release()
+    available = bool(rel and parse_version(rel["tag"]) > parse_version(cur))
+    return {"current": cur, "latest": rel["version"] if rel else None,
+            "update_available": available, "notes": rel["notes"] if rel else "",
+            "url": rel["url"] if rel else "", "can_update": UPDATER_ENABLED,
+            "updating": update_pending(), "status": read_update_status()}
+
+
+@app.post("/api/update", status_code=202)
+async def start_update():
+    if not UPDATER_ENABLED:
+        raise HTTPException(status_code=409, detail="La mise à jour automatique n'est pas disponible sur ce serveur")
+    release_cache["at"] = 0.0
+    rel = await latest_release()
+    if not rel or parse_version(rel["tag"]) <= parse_version(current_version()):
+        raise HTTPException(status_code=409, detail="Aucune mise à jour disponible")
+    if update_pending():
+        raise HTTPException(status_code=409, detail="Une mise à jour est déjà en cours")
+    # Simple déclencheur : le script root relit lui-même la dernière release, rien de ce fichier n'est exécuté.
+    path = os.path.join(data_dir(), UPDATE_REQUEST)
+    with open(path, "w", encoding="utf-8") as f:
+        f.write(datetime.now(timezone.utc).isoformat(timespec="seconds") + "\n")
+    return {"status": "requested", "version": rel["version"]}
 
 
 @app.get("/api/backup")

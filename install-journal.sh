@@ -50,7 +50,7 @@ die()  { printf '[%s] ERREUR : %s\n' "$(date +%H:%M:%S)" "$*" >&2; exit 1; }
 check_environment() {
     [[ $EUID -eq 0 ]] || die "Ce script doit être exécuté en root."
     command -v apt-get >/dev/null || die "Distribution non supportée (apt-get requis : Debian/Ubuntu)."
-    for f in app/main.py app/export_pdf.py app/index.html app/sw.js app/static requirements.txt; do
+    for f in app/main.py app/export_pdf.py app/index.html app/sw.js app/static requirements.txt update-selftrail.sh; do
         [[ -e "$SRC_DIR/$f" ]] || die "Fichier de l'application introuvable : $SRC_DIR/$f"
     done
     log "Sources de l'application : $SRC_DIR"
@@ -213,6 +213,7 @@ CERT_MODE="$CERT_MODE"
 DB_PATH="$DATA_DIR/voyages.db"
 BOOKING_PHOTOS_DIR="$DATA_DIR/booking_photos"
 FONTS_DIR="$FONTS_DIR"
+SELFTRAIL_UPDATER="1"
 EOF
 }
 
@@ -328,6 +329,39 @@ EOF
     systemctl daemon-reload
     systemctl enable "$APP_NAME" >/dev/null 2>&1
     systemctl restart "$APP_NAME"
+}
+
+# Mise à jour depuis l'application : le service web (sans droits) dépose DATA_DIR/update-request,
+# cette unité root surveille le fichier et lance update.sh (téléchargement de la dernière release GitHub).
+configure_updater() {
+    log "Installation du service de mise à jour..."
+    install -m 0755 -o root -g root "$SRC_DIR/update-selftrail.sh" "$APP_DIR/update.sh"
+    cat > "/etc/systemd/system/${APP_NAME}-update.service" <<EOF
+[Unit]
+Description=Mise à jour de Selftrail
+
+[Service]
+Type=oneshot
+Environment=APP_NAME=${APP_NAME}
+Environment=APP_USER=${APP_USER}
+Environment=APP_DIR=${APP_DIR}
+Environment=DATA_DIR=${DATA_DIR}
+Environment=APP_PORT=${APP_PORT}
+ExecStart=${APP_DIR}/update.sh
+EOF
+    cat > "/etc/systemd/system/${APP_NAME}-update.path" <<EOF
+[Unit]
+Description=Surveille les demandes de mise à jour de Selftrail
+
+[Path]
+PathExists=${DATA_DIR}/update-request
+Unit=${APP_NAME}-update.service
+
+[Install]
+WantedBy=multi-user.target
+EOF
+    systemctl daemon-reload
+    systemctl enable --now "${APP_NAME}-update.path" >/dev/null 2>&1
 }
 
 configure_nginx() {
@@ -485,6 +519,7 @@ main() {
     if [[ "$INSTALL_NGINX" == "oui" ]]; then
         generate_certs
         configure_service
+        configure_updater
         configure_nginx
         verify
     else
@@ -492,6 +527,7 @@ main() {
         systemctl daemon-reload
         systemctl enable "$APP_NAME" >/dev/null 2>&1
         systemctl restart "$APP_NAME"
+        configure_updater
     fi
     print_summary
 }

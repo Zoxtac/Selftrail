@@ -199,6 +199,9 @@
         .modal-back.open { display: flex; }
         .modal-back.center { align-items: center; }
         .modal-sheet { background: var(--paper); border: 1px solid var(--sep); border-radius: 28px; width: 100%; max-width: 460px; max-height: 90vh; overflow-y: auto; padding: 20px; box-shadow: 0 24px 50px -12px rgba(44,38,35,0.35); display: grid; gap: 16px; }
+        .menu-dot { display: none; width: 20px; height: 20px; margin-left: 8px; border-radius: 50%; background: var(--danger); color: #fff; font-size: 13px; font-weight: 800; line-height: 20px; text-align: center; vertical-align: middle; }
+        #menuPop button:active .menu-dot { background: #fff; color: var(--accent); }
+        .upd-notes { max-height: 140px; overflow-y: auto; white-space: pre-wrap; font-size: 13px; color: var(--muted); background: #fff; border: 1px solid var(--sep); border-radius: 14px; padding: 10px 12px; }
         .modal-kicker { font-size: 11px; font-weight: 700; letter-spacing: .08em; text-transform: uppercase; color: var(--sage); }
         .modal-title { font-family: var(--font-heading); font-size: 22px; font-weight: 700; margin: 0; }
         .modal-x { width: 32px; min-width: 32px; height: 32px; min-height: 32px; padding: 0; border-radius: 50%; background: var(--paper-dark); color: var(--muted); font-size: 14px; }
@@ -406,6 +409,23 @@
             <button class="secondary icon-btn" onclick="toggleEditTripBox()">Modifier</button>
             <button class="pdf-btn icon-btn" onclick="togglePdfBox()">Exporter en PDF</button>
             <button class="danger icon-btn" onclick="deleteCurrentTrip()">Supprimer</button>
+        </div>
+    </div>
+
+    <div id="updateBox" class="modal-back center" onclick="if(event.target===this)closeUpdateBox()">
+        <div class="modal-sheet" role="dialog" aria-modal="true">
+            <div>
+                <div class="modal-kicker" id="updKicker">Mise à jour</div>
+                <h3 class="modal-title" id="updTitle"></h3>
+            </div>
+            <div id="updVersions" style="font-size:14px; color:var(--muted);"></div>
+            <div id="updNotes" class="upd-notes" style="display:none;"></div>
+            <div id="updMsg" style="font-size:14px; display:none;"></div>
+            <div id="updActions" style="display:grid; gap:10px;">
+                <button type="button" id="updBackupBtn" onclick="updateDownloadBackup()">1. Télécharger la sauvegarde</button>
+                <button type="button" id="updStartBtn" disabled onclick="startUpdate()">2. Mettre à jour maintenant</button>
+            </div>
+            <button type="button" class="secondary" id="updCloseBtn" onclick="closeUpdateBox()">Plus tard</button>
         </div>
     </div>
 
@@ -1412,6 +1432,148 @@ function closeSettingsPage() {
         document.getElementById('page-trips').style.display = 'block';
     }
 }
+
+// --- Mise à jour de l'application (sauvegarde téléchargée avant, puis rechargement) ---
+let updateInfo = null, updateBackupDone = false, updateBusy = false;
+const UPDATE_SEEN_KEY = 'selftrail-update-seen';
+
+function setUpdateMsg(text, isError) {
+    const el = document.getElementById('updMsg');
+    el.textContent = text || '';
+    el.style.color = isError ? 'var(--danger)' : '';
+    el.style.display = text ? 'block' : 'none';
+}
+
+async function checkUpdate(auto) {
+    if (!navigator.onLine || updateBusy) return null;
+    try {
+        const res = await fetchTimeout('/api/version' + (auto ? '' : '?refresh=true'), { cache: 'no-store' }, 10000);
+        if (!res.ok) return null;
+        updateInfo = await res.json();
+    } catch (e) { return null; }
+    document.getElementById('menuUpdateDot').style.display = updateInfo.update_available ? 'inline-block' : 'none';
+    if (auto && updateInfo.update_available && localStorage.getItem(UPDATE_SEEN_KEY) !== updateInfo.latest) {
+        localStorage.setItem(UPDATE_SEEN_KEY, updateInfo.latest);
+        openUpdateBox(true);
+    } else if (document.getElementById('updateBox').classList.contains('open')) {
+        renderUpdateBox();
+    }
+    return updateInfo;
+}
+
+function renderUpdateBox() {
+    const i = updateInfo;
+    const title = document.getElementById('updTitle');
+    const versions = document.getElementById('updVersions');
+    const notes = document.getElementById('updNotes');
+    const actions = document.getElementById('updActions');
+    notes.style.display = 'none';
+    actions.style.display = 'none';
+    if (updateBusy) return;
+    setUpdateMsg('');
+    if (!i) {
+        title.textContent = tr('Vérification impossible');
+        versions.textContent = tr('Connexion au serveur nécessaire.');
+    } else if (!i.latest) {
+        title.textContent = tr('Vérification impossible');
+        versions.textContent = tr('Version installée : {v}', { v: i.current }) + ' — ' + tr('la dernière version n\'a pas pu être consultée.');
+    } else if (!i.update_available) {
+        title.textContent = tr('Selftrail est à jour');
+        versions.textContent = tr('Version installée : {v}', { v: i.current });
+    } else {
+        title.textContent = tr('Mise à jour disponible');
+        versions.textContent = tr('Version installée : {v}', { v: i.current }) + ' → ' + tr('nouvelle version : {v}', { v: i.latest });
+        if (i.notes) { notes.textContent = i.notes; notes.style.display = 'block'; }
+        if (!i.can_update) {
+            setUpdateMsg(tr('La mise à jour automatique n\'est pas disponible sur ce serveur.'), true);
+        } else if (i.updating) {
+            setUpdateMsg(tr('Une mise à jour est déjà en cours.'));
+        } else {
+            actions.style.display = 'grid';
+            document.getElementById('updBackupBtn').disabled = false;
+            document.getElementById('updStartBtn').disabled = !updateBackupDone;
+        }
+    }
+}
+
+async function openUpdateBox(auto) {
+    closeMenu();
+    updateBackupDone = false;
+    document.getElementById('updateBox').classList.add('open');
+    if (auto !== true) {
+        updateInfo = null;
+        renderUpdateBox();
+        setUpdateMsg(tr('Vérification en cours…'));
+        await checkUpdate(false);
+    }
+    renderUpdateBox();
+}
+
+function closeUpdateBox() {
+    if (updateBusy) return;
+    document.getElementById('updateBox').classList.remove('open');
+}
+
+function updateDownloadBackup() {
+    const a = document.createElement('a');
+    a.href = '/api/backup';
+    a.download = '';
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    updateBackupDone = true;
+    document.getElementById('updStartBtn').disabled = false;
+    setUpdateMsg(tr('Sauvegarde téléchargée. Vérifie qu\'elle est bien enregistrée sur ton appareil avant de continuer.'));
+}
+
+async function startUpdate() {
+    if (!updateBackupDone || updateBusy || !updateInfo) return;
+    if (!navigator.onLine) return setUpdateMsg(tr('Connexion au serveur nécessaire.'), true);
+    updateBusy = true;
+    const target = updateInfo.latest;
+    document.getElementById('updActions').style.display = 'none';
+    document.getElementById('updCloseBtn').style.display = 'none';
+    setUpdateMsg(tr('Mise à jour en cours… l\'application va redémarrer, ne ferme pas cette page.'));
+    try {
+        const res = await fetchTimeout('/api/update', { method: 'POST' }, 15000);
+        if (!res.ok) {
+            let detail = `HTTP ${res.status}`;
+            try { detail = tr((await res.json()).detail || detail); } catch (e) {}
+            throw new Error(detail);
+        }
+    } catch (e) {
+        return endUpdateWithError(e.message);
+    }
+    const deadline = Date.now() + 5 * 60 * 1000;
+    while (Date.now() < deadline) {
+        await new Promise(r => setTimeout(r, 2500));
+        let d = null;
+        try {
+            const res = await fetchTimeout('/api/version', { cache: 'no-store' }, 6000);
+            if (res.ok) d = await res.json();
+        } catch (e) { continue; }  // le service redémarre : on réessaie
+        if (!d) continue;
+        if (d.current === target && !d.updating) {
+            setUpdateMsg(tr('Mise à jour terminée. Rechargement…'));
+            try { const reg = await navigator.serviceWorker.getRegistration(); if (reg) await reg.update(); } catch (e) {}
+            return location.reload();
+        }
+        if (!d.updating && d.status && d.status.state === 'error') {
+            return endUpdateWithError(tr('La mise à jour a échoué : {m}', { m: d.status.message }));
+        }
+    }
+    endUpdateWithError(tr('La mise à jour met trop de temps. Recharge la page pour vérifier son état.'));
+}
+
+function endUpdateWithError(msg) {
+    updateBusy = false;
+    document.getElementById('updCloseBtn').style.display = '';
+    setUpdateMsg(msg, true);
+    document.getElementById('updActions').style.display = 'grid';
+}
+
+setTimeout(() => checkUpdate(true), 4000);
+setInterval(() => checkUpdate(true), 6 * 3600 * 1000);
 
 // --- Sauvegarde / restauration (page partageant le retour de la page Réglages) ---
 function openBackupPage() {
@@ -3004,7 +3166,7 @@ syncNow();
 </script>
 <!-- Menu hamburger -->
 <button type="button" id="menuBtn" aria-label="Menu" aria-haspopup="true" aria-expanded="false" onclick="toggleMenu(event)">☰</button>
-<div id="menuPop" role="menu"><button type="button" role="menuitem" onclick="openSettingsPage()">Réglages</button><button type="button" role="menuitem" onclick="openBackupPage()">Sauvegarde</button></div>
+<div id="menuPop" role="menu"><button type="button" role="menuitem" onclick="openSettingsPage()">Réglages</button><button type="button" role="menuitem" onclick="openBackupPage()">Sauvegarde</button><button type="button" role="menuitem" onclick="openUpdateBox()">Mise à jour<span class="menu-dot" id="menuUpdateDot" aria-label="Mise à jour disponible">!</span></button></div>
 
 </body>
 </html>
