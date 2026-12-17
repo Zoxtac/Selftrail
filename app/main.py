@@ -1098,10 +1098,10 @@ def current_version() -> str:
 
 
 async def latest_release() -> Optional[dict]:
-    """Dernière release publiée (mise en cache : 1 h en cas de succès, 5 min en cas d'échec)."""
+    """Dernière release publiée (mise en cache : 24 h en cas de succès, 5 min en cas d'échec ; ?refresh=true force la vérification)."""
     async with release_lock:
         age = time.time() - release_cache["at"]
-        if release_cache["at"] and age < (3600 if release_cache["ok"] else 300):
+        if release_cache["at"] and age < (86400 if release_cache["ok"] else 300):
             return release_cache["data"]
         data = None
         try:

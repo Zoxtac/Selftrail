@@ -1,4 +1,4 @@
-const CACHE_NAME = 'selftrail-v60';
+const CACHE_NAME = 'selftrail-v67';
 const TILE_CACHE = 'selftrail-tuiles-v1';
 const TILE_CACHE_MAX = 400;
 const NAV_TIMEOUT_MS = 3000;

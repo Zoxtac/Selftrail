@@ -33,6 +33,7 @@
         /* Charte Selftrail : papier aquarelle, encre, terracotta / sauge / azur / ocre.
            Les polices (variables --font-*) sont servies en local par /api/fonts.css. */
         :root {
+            --s: 1;  /* échelle de l'interface : 1 sur ordinateur/tablette, réduite sur téléphone (voir script UI scale) */
             color-scheme: light;
             --bg: #EFE8DD; --paper: #FAF6F0; --paper-dark: #F0E8DC; --card: #FFFFFF;
             --fill: rgba(44,38,35,0.06); --sep: rgba(44,38,35,0.12);
@@ -51,7 +52,7 @@
         }
         * { box-sizing: border-box; font-family: var(--font-body); -webkit-tap-highlight-color: transparent; }
         body {
-            margin: 0; color: var(--text); font-size: 16px; line-height: 1.4;
+            margin: 0; color: var(--text); font-size: calc(16px * var(--s)); line-height: 1.4;
             -webkit-font-smoothing: antialiased;
             background-color: var(--bg);
             background-image:
@@ -68,20 +69,20 @@
 
         /* Barres de navigation */
         header { display: flex; align-items: flex-end; justify-content: space-between; gap: 12px; padding: 18px 20px 8px; max-width: 960px; margin: 0 auto; }
-        header h1 { font-size: 32px; font-weight: 700; letter-spacing: -0.01em; }
+        header h1 { font-size: calc(32px * var(--s)); font-weight: 700; letter-spacing: -0.01em; }
         .navbar {
             position: sticky; top: 0; z-index: 500; display: flex; align-items: center; justify-content: space-between;
             padding: calc(8px + env(safe-area-inset-top)) 16px 8px; margin-top: calc(-1 * env(safe-area-inset-top));
             background: var(--glass); backdrop-filter: blur(24px) saturate(180%); -webkit-backdrop-filter: blur(24px) saturate(180%);
             border-bottom: 0.5px solid var(--sep);
         }
-        .navbar-title { font-size: 17px; font-weight: 600; max-width: 55%; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+        .navbar-title { font-size: calc(17px * var(--s)); font-weight: 600; max-width: 55%; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
         .detail-hero { max-width: 960px; margin: 0 auto; padding: 16px 20px 4px; }
         /* Barre des pages Voyage, Réglages et Sauvegarde : titre centré entre le bouton retour et le menu */
         .navbar.trip-bar { display: grid; grid-template-columns: 1fr minmax(0, auto) 1fr; gap: 8px; padding-right: 16px; }
         .trip-bar > .pill-btn { justify-self: start; }
         .trip-bar-center { min-width: 0; text-align: center; }
-        .trip-bar-center .navbar-title { display: block; max-width: none; font-size: 28px; font-weight: 700; letter-spacing: -0.01em; line-height: 1.15; }
+        .trip-bar-center .navbar-title { display: block; max-width: none; font-size: calc(28px * var(--s)); font-weight: 700; letter-spacing: -0.01em; line-height: 1.15; }
         .trip-bar-dates { color: var(--muted); font-size: 12px; line-height: 1.3; margin-top: 1px; }
         .detail-hero .item-actions { margin-top: 12px; }
 
@@ -91,11 +92,11 @@
         input::placeholder, textarea::placeholder { color: var(--muted); }
         input:focus, textarea:focus, select:focus { box-shadow: 0 0 0 2px var(--accent); }
         textarea { resize: vertical; }
-        button { font-size: 16px; font-weight: 600; padding: 13px 20px; min-height: 44px; border: none; border-radius: 16px; background: var(--accent); color: #fff; cursor: pointer; transition: opacity .15s ease, transform .15s ease; }
+        button { font-size: calc(16px * var(--s)); font-weight: 600; padding: calc(13px * var(--s)) calc(20px * var(--s)); min-height: calc(44px * var(--s)); border: none; border-radius: 16px; background: var(--accent); color: #fff; cursor: pointer; transition: opacity .15s ease, transform .15s ease; }
         button:active { opacity: .7; transform: scale(0.97); }
         button.secondary { background: var(--accent-soft); color: var(--accent); }
         button.danger { background: var(--danger-soft); color: var(--danger); }
-        button.icon-btn { min-height: 34px; padding: 6px 14px; font-size: 14px; font-weight: 500; }
+        button.icon-btn { min-height: 34px; padding: 6px 14px; font-size: calc(14px * var(--s)); font-weight: 500; }
         button.link { background: none; color: var(--accent); padding: 8px 4px; min-height: 44px; font-weight: 500; }
         button[disabled] { opacity: .35; pointer-events: none; }
 
@@ -106,8 +107,8 @@
             background: var(--glass); backdrop-filter: blur(16px); -webkit-backdrop-filter: blur(16px);
             border-top: 1px solid var(--sep);
         }
-        nav button { flex: 1; max-width: 120px; min-height: 52px; padding: 6px 2px; font-size: 11px; font-weight: 600; background: transparent; color: var(--muted); display: flex; flex-direction: column; align-items: center; gap: 2px; border-radius: 16px; }
-        nav button .nav-icon { font-size: 20px; line-height: 1.1; }
+        nav button { flex: 1; max-width: 120px; min-height: calc(52px * var(--s)); padding: 6px 2px; font-size: 11px; font-weight: 600; background: transparent; color: var(--muted); display: flex; flex-direction: column; align-items: center; gap: 2px; border-radius: 16px; }
+        nav button .nav-icon { font-size: calc(20px * var(--s)); line-height: 1.1; }
         nav button.active { background: var(--tab-color, var(--accent)); color: #fff; }
         .container { max-width: 960px; margin: 0 auto; padding: 12px 16px; }
         .tab { display: none; }
@@ -118,8 +119,9 @@
         .shelf-kicker { font-size: 11px; font-weight: 700; letter-spacing: .1em; text-transform: uppercase; color: var(--sage); }
         .shelf-stats { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
         .shelf-stats span { background: var(--paper-dark); color: var(--muted); border-radius: 999px; padding: 4px 10px; font-size: 12px; font-weight: 600; }
-        .add-book, .pill-btn { background: var(--accent); color: #fff; font-weight: 700; border-radius: 999px; padding: 12px 18px; box-shadow: 0 8px 16px -6px rgba(200,109,81,.55); white-space: nowrap; }
+        .add-book, .pill-btn { background: var(--accent); color: #fff; font-weight: 700; border-radius: 999px; padding: calc(12px * var(--s)) calc(18px * var(--s)); box-shadow: 0 8px 16px -6px rgba(200,109,81,.55); white-space: nowrap; }
         .add-book { position: fixed; left: 50%; transform: translateX(-50%); bottom: calc(20px + env(safe-area-inset-bottom)); z-index: 700; }
+        .add-book:active { transform: translateX(-50%) scale(0.97); }  /* garde le centrage : sinon button:active le décale pendant l'appui */
         #page-trips { padding-bottom: calc(90px + env(safe-area-inset-bottom)); }
         .bookshelf { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 30px 18px; margin-top: 18px; align-items: end; }
         .book { position: relative; padding-bottom: 16px; cursor: pointer; animation: book-in .5s cubic-bezier(.2,.8,.2,1) both; animation-delay: calc(var(--i, 0) * 70ms); }
@@ -145,11 +147,11 @@
         /* Couverture « toile » : couleur de la charte, liseré cousu, grand emoji */
         .book-placeholder { position: absolute; inset: 0; z-index: 0; background: linear-gradient(165deg, var(--c1), var(--c2)); }
         .book-placeholder::before { content: ""; position: absolute; inset: 10px 10px 10px 20px; border: 1.5px dashed rgba(255,255,255,.55); border-radius: 8px; }
-        .book-emoji { position: absolute; top: 18%; left: 0; right: 0; text-align: center; font-size: 44px; z-index: 1; filter: drop-shadow(0 4px 6px rgba(0,0,0,.25)); }
+        .book-emoji { position: absolute; top: 18%; left: 0; right: 0; text-align: center; font-size: calc(44px * var(--s)); z-index: 1; filter: drop-shadow(0 4px 6px rgba(0,0,0,.25)); }
         .book-ribbon { position: absolute; top: -2px; right: 16px; width: 14px; height: 34px; z-index: 4; background: var(--accent); filter: brightness(1.05);
             clip-path: polygon(0 0, 100% 0, 100% 100%, 50% 78%, 0 100%); box-shadow: 0 2px 4px rgba(0,0,0,.3); }
         .book-overlay { position: relative; z-index: 2; padding: 52px 14px 14px 22px; background: linear-gradient(to top, rgba(0,0,0,0.72), rgba(0,0,0,0.35) 55%, transparent); color: #fff; }
-        .book-title { font-family: var(--serif); font-size: 21px; font-weight: 700; line-height: 1.15; margin: 0 0 6px; }
+        .book-title { font-family: var(--serif); font-size: calc(21px * var(--s)); font-weight: 700; line-height: 1.15; margin: 0 0 6px; }
         .book-dates { font-size: 11px; letter-spacing: .06em; text-transform: uppercase; opacity: .85; }
         .book-chips { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 8px; }
         .book-chips span { background: rgba(255,255,255,.22); backdrop-filter: blur(6px); -webkit-backdrop-filter: blur(6px); border-radius: 999px; padding: 2px 8px; font-size: 11px; font-weight: 700; }
@@ -168,16 +170,16 @@
         .card { background: var(--card); padding: 18px; border-radius: 24px; border: 1px solid var(--sep); margin-bottom: 14px; box-shadow: var(--shadow); transition: border-color 0.15s ease, transform 0.15s ease; }
         .entry-card.dragging { opacity: 0.5; transform: scale(0.99); }
         .entry-card.drag-over { border-color: var(--accent); }
-        .step-badge { color: var(--accent); font-family: var(--font-note); font-weight: 700; font-size: 24px; line-height: 1.1; }
-        .entry-meta { color: var(--muted); font-size: 14px; margin-top: 2px; }
-        .entry-title { font-family: var(--serif); font-size: 22px; font-weight: 700; line-height: 1.2; margin: 8px 0 6px; }
+        .step-badge { color: var(--accent); font-family: var(--font-note); font-weight: 700; font-size: calc(24px * var(--s)); line-height: 1.1; }
+        .entry-meta { color: var(--muted); font-size: calc(14px * var(--s)); margin-top: 2px; }
+        .entry-title { font-family: var(--serif); font-size: calc(22px * var(--s)); font-weight: 700; line-height: 1.2; margin: 8px 0 6px; }
         .entry-text { font-size: var(--body-size); line-height: var(--line-height); white-space: pre-line; }
         #eContent { font-size: max(16px, var(--body-size)); line-height: 32px; background-image: repeating-linear-gradient(to bottom, transparent 0, transparent 31px, rgba(110,99,91,0.14) 31px, rgba(110,99,91,0.14) 32px); background-color: transparent; }
         .card-actions { display: flex; gap: 6px; flex-wrap: wrap; margin-top: 14px; padding-top: 10px; border-top: 0.5px solid var(--sep); }
-        .section-label { color: var(--muted); font-size: 13px; padding: 0 6px 8px; }
+        .section-label { color: var(--muted); font-size: calc(13px * var(--s)); padding: 0 6px 8px; }
 
         .grid-form { display: grid; gap: 10px; }
-        .grid-form .form-title { font-size: 20px; font-weight: 700; }
+        .grid-form .form-title { font-size: calc(20px * var(--s)); font-weight: 700; }
         .form-head { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
         .fold-btn { background: transparent; color: var(--muted); padding: 6px 10px; min-height: 0; width: auto; flex: none; }
         .fold-btn::before { content: ''; display: block; width: 9px; height: 9px; border-right: 2.5px solid currentColor; border-bottom: 2.5px solid currentColor; transform: rotate(-135deg) translate(-2px, -2px); transition: transform .2s; }
@@ -191,20 +193,22 @@
         .pick-label { font-size: 12px; font-weight: 600; color: var(--muted); letter-spacing: .06em; text-transform: uppercase; margin-bottom: 6px; }
         .pick-row { display: flex; gap: 8px; flex-wrap: wrap; }
         .pick-btn { flex: 1; min-width: 64px; color: var(--text); display: flex; flex-direction: column; align-items: center; gap: 2px; padding: 8px 4px; background: var(--accent-soft); color: var(--accent); border: 2px solid transparent; border-radius: 14px; font-size: 11px; }
-        .pick-btn .pick-icon { font-size: 28px; line-height: 1.1; }
+        .pick-btn .pick-icon { font-size: calc(28px * var(--s)); line-height: 1.1; }
         .pick-btn.selected { border-color: var(--accent); background: var(--card); }
         button.pdf-btn { background: var(--sage-soft); color: var(--sage); font-weight: 700; }
         button.pdf-btn:active { background: var(--sage); color: #fff; }
         .modal-back { position: fixed; inset: 0; z-index: 2000; background: rgba(44,38,35,0.45); display: none; align-items: flex-end; justify-content: center; padding: 12px; }
         .modal-back.open { display: flex; }
         .modal-back.center { align-items: center; }
+        @media (min-width: 700px) { #entryModal, #pdfBox { align-items: center; } }  /* ordinateur : centrée ; iPhone : feuille en bas */
+        #entryModalBody, #pdfBox .modal-sheet { max-width: 960px; }  /* largeur maximale identique à la vue carte (.container) ; plus étroite sur mobile */
         .modal-sheet { background: var(--paper); border: 1px solid var(--sep); border-radius: 28px; width: 100%; max-width: 460px; max-height: 90vh; overflow-y: auto; padding: 20px; box-shadow: 0 24px 50px -12px rgba(44,38,35,0.35); display: grid; gap: 16px; }
-        .menu-dot { display: none; width: 20px; height: 20px; margin-left: 8px; border-radius: 50%; background: var(--danger); color: #fff; font-size: 13px; font-weight: 800; line-height: 20px; text-align: center; vertical-align: middle; }
+        .menu-dot { display: none; width: 20px; height: 20px; margin-left: 8px; border-radius: 50%; background: var(--danger); color: #fff; font-size: calc(13px * var(--s)); font-weight: 800; line-height: 20px; text-align: center; vertical-align: middle; }
         #menuPop button:active .menu-dot { background: #fff; color: var(--accent); }
-        .upd-notes { max-height: 140px; overflow-y: auto; white-space: pre-wrap; font-size: 13px; color: var(--muted); background: #fff; border: 1px solid var(--sep); border-radius: 14px; padding: 10px 12px; }
+        .upd-notes { max-height: 140px; overflow-y: auto; white-space: pre-wrap; font-size: calc(13px * var(--s)); color: var(--muted); background: #fff; border: 1px solid var(--sep); border-radius: 14px; padding: 10px 12px; }
         .modal-kicker { font-size: 11px; font-weight: 700; letter-spacing: .08em; text-transform: uppercase; color: var(--sage); }
-        .modal-title { font-family: var(--font-heading); font-size: 22px; font-weight: 700; margin: 0; }
-        .modal-x { width: 32px; min-width: 32px; height: 32px; min-height: 32px; padding: 0; border-radius: 50%; background: var(--paper-dark); color: var(--muted); font-size: 14px; }
+        .modal-title { font-family: var(--font-heading); font-size: calc(22px * var(--s)); font-weight: 700; margin: 0; }
+        .modal-x { width: 32px; min-width: 32px; height: 32px; min-height: 32px; padding: 0; border-radius: 50%; background: var(--paper-dark); color: var(--muted); font-size: calc(14px * var(--s)); }
         .pdf-font-choice { display: block; width: 100%; text-align: left; padding: 12px; border-radius: 18px; border: 1px solid var(--sep); background: #fff; color: var(--text); font-weight: 400; }
         .pdf-font-choice.selected { border-color: var(--accent); background: var(--accent-soft); box-shadow: 0 0 0 2px rgba(200,109,81,0.25); }
         .pdf-font-choice .pf-top { display: flex; justify-content: space-between; gap: 8px; font-size: 12px; }
@@ -218,20 +222,20 @@
         .font-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 8px; }
         .font-card { display: flex; flex-direction: column; align-items: flex-start; gap: 2px; padding: 10px 12px; background: var(--accent-soft); color: var(--text, inherit); border: 2px solid transparent; border-radius: 14px; text-align: left; font-weight: 400; }
         .font-card.selected { border-color: var(--accent); background: var(--card); }
-        .font-card .font-aa { font-size: 28px; line-height: 1.1; }
-        .font-card .font-name { font-size: 13px; font-weight: 600; }
-        .font-card .font-sample { font-size: 13px; opacity: .8; }
+        .font-card .font-aa { font-size: calc(28px * var(--s)); line-height: 1.1; }
+        .font-card .font-name { font-size: calc(13px * var(--s)); font-weight: 600; }
+        .font-card .font-sample { font-size: calc(13px * var(--s)); opacity: .8; }
         .swatch { width: 40px; min-width: 40px; height: 40px; min-height: 40px; padding: 0; border-radius: 50%; border: 3px solid transparent; }
         .swatch.selected { border-color: var(--text, #000); box-shadow: 0 0 0 2px var(--card); }
-        .pdf-check { display: flex; align-items: center; gap: 10px; padding: 8px 0; font-size: 16px; }
+        .pdf-check { display: flex; align-items: center; gap: 10px; padding: 8px 0; font-size: calc(16px * var(--s)); }
         .place-results { display: flex; flex-direction: column; background: var(--card); border: 1px solid var(--sep); border-radius: 14px; overflow: hidden; }
-        .place-results button { display: block; width: 100%; text-align: left; background: none; color: var(--text); border-radius: 0; font-weight: 400; font-size: 15px; padding: 10px 14px; border-bottom: 1px solid var(--sep); }
+        .place-results button { display: block; width: 100%; text-align: left; background: none; color: var(--text); border-radius: 0; font-weight: 400; font-size: calc(15px * var(--s)); padding: 10px 14px; border-bottom: 1px solid var(--sep); }
         .place-results button:last-child { border-bottom: none; }
         .place-results small { display: block; color: var(--muted); font-size: 12px; }
-        .place-results .place-msg { padding: 10px 14px; color: var(--muted); font-size: 14px; }
+        .place-results .place-msg { padding: 10px 14px; color: var(--muted); font-size: calc(14px * var(--s)); }
         .pdf-check input { width: 22px; height: 22px; flex: none; }
         .entry-tags { display: flex; gap: 8px; margin-top: 6px; flex-wrap: wrap; }
-        .entry-tags span { background: var(--paper-dark); border-radius: 999px; padding: 3px 10px; font-size: 13px; color: var(--text); }
+        .entry-tags span { background: var(--paper-dark); border-radius: 999px; padding: 3px 10px; font-size: calc(13px * var(--s)); color: var(--text); }
 
         /* Ruban de sélection des jours */
         .day-ribbon { display: flex; gap: 8px; overflow-x: auto; padding: 4px 2px 12px; scrollbar-width: none; }
@@ -240,33 +244,33 @@
         .day-chip small { font-size: 10px; font-weight: 500; opacity: .75; }
         .day-chip.active { background: var(--accent); color: #fff; border-color: var(--accent); }
         .day-section { margin-top: 16px; padding-top: 10px; border-top: 0.5px solid var(--sep); }
-        .mini-row { display: flex; align-items: center; gap: 10px; padding: 6px 0; font-size: 15px; }
-        .mini-row .mini-time { color: var(--muted); font-size: 13px; min-width: 44px; }
+        .mini-row { display: flex; align-items: center; gap: 10px; padding: 6px 0; font-size: calc(15px * var(--s)); }
+        .mini-row .mini-time { color: var(--muted); font-size: calc(13px * var(--s)); min-width: 44px; }
         .mini-row .mini-main { flex: 1; }
-        .mini-row button { min-height: 28px; padding: 2px 10px; font-size: 13px; }
+        .mini-row button { min-height: 28px; padding: 2px 10px; font-size: calc(13px * var(--s)); }
         .mini-form { display: grid; grid-template-columns: 90px 1fr; gap: 8px; margin-top: 8px; }
         .mini-form .wide { grid-column: 1 / -1; }
         .mini-form-3 { display: grid; grid-template-columns: 1fr 100px; gap: 8px; margin-top: 8px; }
         .step-acts { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 10px; }
-        .step-act { background: var(--sage-soft); color: var(--sage); border-radius: 999px; padding: 4px 10px; font-size: 13px; font-weight: 600; }
-        .step-spend { margin-top: 12px; background: var(--paper-dark); border-radius: 14px; padding: 8px 12px; font-size: 14px; }
+        .step-act { background: var(--sage-soft); color: var(--sage); border-radius: 999px; padding: 4px 10px; font-size: calc(13px * var(--s)); font-weight: 600; }
+        .step-spend { margin-top: 12px; background: var(--paper-dark); border-radius: 14px; padding: 8px 12px; font-size: calc(14px * var(--s)); }
         .step-spend-row, .step-spend-total { display: flex; justify-content: space-between; gap: 10px; padding: 3px 0; }
         .step-spend-total { border-top: 1px dashed var(--muted); margin-top: 4px; padding-top: 6px; color: var(--accent); }
         .budget-day { margin: 18px 0 8px; display: flex; justify-content: space-between; align-items: baseline; gap: 10px; }
-        .budget-day h3 { margin: 0; font-size: 18px; }
+        .budget-day h3 { margin: 0; font-size: calc(18px * var(--s)); }
         .budget-day strong { color: var(--accent); white-space: nowrap; }
-        .budget-day-sub { color: var(--muted); font-size: 13px; margin: -4px 0 8px; }
+        .budget-day-sub { color: var(--muted); font-size: calc(13px * var(--s)); margin: -4px 0 8px; }
         .journal-toolbar { display: flex; gap: 8px; align-items: center; justify-content: space-between; margin-bottom: 10px; }
-        .font-select { width: auto; max-width: 62%; padding: 8px 12px; font-size: 13px; font-weight: 600; }
+        .font-select { width: auto; max-width: 62%; padding: 8px 12px; font-size: calc(13px * var(--s)); font-weight: 600; }
 
         /* Bilan */
-        .bilan-title { font-family: var(--font-note); font-size: 26px; font-weight: 700; color: var(--accent); }
+        .bilan-title { font-family: var(--font-note); font-size: calc(26px * var(--s)); font-weight: 700; color: var(--accent); }
         .bilan-bar { height: 10px; background: var(--paper-dark); border-radius: 999px; overflow: hidden; margin: 8px 0 4px; }
         .bilan-bar > div { height: 100%; background: var(--sage); border-radius: 999px; }
-        .bilan-row { display: flex; justify-content: space-between; align-items: center; padding: 6px 0; font-size: 15px; border-bottom: 1px solid var(--sep); }
+        .bilan-row { display: flex; justify-content: space-between; align-items: center; padding: 6px 0; font-size: calc(15px * var(--s)); border-bottom: 1px solid var(--sep); }
         .bilan-row:last-child { border-bottom: none; }
         .bilan-chips { display: flex; flex-wrap: wrap; gap: 8px; }
-        .bilan-chips span { background: var(--paper-dark); border-radius: 999px; padding: 4px 12px; font-size: 14px; }
+        .bilan-chips span { background: var(--paper-dark); border-radius: 999px; padding: 4px 12px; font-size: calc(14px * var(--s)); }
         .row { display: flex; gap: 10px; flex-wrap: wrap; }
         .row > * { flex: 1; min-width: 140px; }
         .immich-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(85px, 1fr)); gap: 6px; max-height: 220px; overflow-y: auto; margin-top: 8px; }
@@ -275,15 +279,15 @@
         .immich-item.selected { outline-color: var(--accent); opacity: 1; }
         .linked-photo { position: relative; }
         .linked-photo .immich-item { opacity: 1; cursor: default; }
-        .linked-hint { font-size: 13px; color: var(--muted); margin-bottom: 8px; }
-        .linked-rank { position: absolute; top: 4px; left: 4px; min-width: 24px; height: 24px; padding: 0 6px; box-sizing: border-box; border-radius: 12px; background: var(--accent); color: #fff; font-size: 13px; font-weight: 700; line-height: 24px; text-align: center; }
+        .linked-hint { font-size: calc(13px * var(--s)); color: var(--muted); margin-bottom: 8px; }
+        .linked-rank { position: absolute; top: 4px; left: 4px; min-width: 24px; height: 24px; padding: 0 6px; box-sizing: border-box; border-radius: 12px; background: var(--accent); color: #fff; font-size: calc(13px * var(--s)); font-weight: 700; line-height: 24px; text-align: center; }
         .linked-photo.beyond .immich-item { opacity: 0.45; }
         .linked-photo.beyond .linked-rank { background: rgba(0,0,0,0.65); }
-        .linked-move { position: absolute; bottom: 4px; width: 28px; min-width: 28px; height: 28px; min-height: 28px; padding: 0; font-size: 13px; line-height: 1; border-radius: 50%; background: rgba(0,0,0,0.65); color: #fff; }
+        .linked-move { position: absolute; bottom: 4px; width: 28px; min-width: 28px; height: 28px; min-height: 28px; padding: 0; font-size: calc(13px * var(--s)); line-height: 1; border-radius: 50%; background: rgba(0,0,0,0.65); color: #fff; }
         .linked-move.prev { left: 4px; }
         .linked-move.next { right: 4px; }
         .linked-move:disabled { opacity: 0.25; }
-        .linked-remove { position: absolute; top: 4px; right: 4px; width: 28px; min-width: 28px; height: 28px; min-height: 28px; padding: 0; font-size: 14px; line-height: 1; border-radius: 50%; background: rgba(0,0,0,0.65); color: #fff; }
+        .linked-remove { position: absolute; top: 4px; right: 4px; width: 28px; min-width: 28px; height: 28px; min-height: 28px; padding: 0; font-size: calc(14px * var(--s)); line-height: 1; border-radius: 50%; background: rgba(0,0,0,0.65); color: #fff; }
         .entry-photos { display: flex; gap: 8px; overflow-x: auto; margin-top: 12px; scroll-snap-type: x proximity; }
         .entry-photos { padding: 6px 4px 10px; }
         .entry-photos img { height: 130px; background: var(--paper); padding: 7px 7px 18px; border-radius: 6px; border: 1px solid var(--sep); box-shadow: var(--shadow-polaroid); cursor: zoom-in; scroll-snap-align: start; flex: none; }
@@ -294,27 +298,27 @@
         .badge { display: inline-block; padding: 3px 10px; border-radius: 999px; font-size: 12px; font-weight: 500; background: var(--fill); color: var(--muted); }
         .stat-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin-bottom: 14px; }
         .stat-grid .card { margin: 0; }
-        .stat-label { color: var(--muted); font-size: 13px; }
-        .stat-value { font-size: 22px; font-weight: 700; letter-spacing: -0.02em; margin-top: 2px; white-space: nowrap; }
+        .stat-label { color: var(--muted); font-size: calc(13px * var(--s)); }
+        .stat-value { font-size: calc(22px * var(--s)); font-weight: 700; letter-spacing: -0.02em; margin-top: 2px; white-space: nowrap; }
         .item-actions { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
         .list-row { display: flex; justify-content: space-between; align-items: center; gap: 12px; }
         #lightbox { display: none; position: fixed; inset: 0; background: rgba(0,0,0,0.92); z-index: 9999; align-items: center; justify-content: center; padding: 20px; }
         #lightbox img { max-width: 100%; max-height: 90vh; border-radius: 12px; touch-action: pan-y; }
-        .lb-btn { position: absolute; background: rgba(255,255,255,0.18); color: #fff; border: 0; border-radius: 999px; width: 44px; height: 44px; font-size: 26px; line-height: 1; padding: 0; cursor: pointer; z-index: 1; }
+        .lb-btn { position: absolute; background: rgba(255,255,255,0.18); color: #fff; border: 0; border-radius: 999px; width: 44px; height: 44px; font-size: calc(26px * var(--s)); line-height: 1; padding: 0; cursor: pointer; z-index: 1; }
         .lb-prev { left: 10px; top: 50%; transform: translateY(-50%); }
         .lb-next { right: 10px; top: 50%; transform: translateY(-50%); }
-        .lb-close { right: 10px; top: calc(10px + env(safe-area-inset-top)); font-size: 20px; }
-        #lightboxCount { position: absolute; bottom: calc(14px + env(safe-area-inset-bottom)); left: 0; right: 0; text-align: center; color: #fff; font-size: 13px; }
+        .lb-close { right: 10px; top: calc(10px + env(safe-area-inset-top)); font-size: calc(20px * var(--s)); }
+        #lightboxCount { position: absolute; bottom: calc(14px + env(safe-area-inset-bottom)); left: 0; right: 0; text-align: center; color: #fff; font-size: calc(13px * var(--s)); }
         #lightbox.single .lb-prev, #lightbox.single .lb-next, #lightbox.single #lightboxCount { display: none; }
         #pdfViewer { display: none; position: fixed; inset: 0; background: #2b2b2b; z-index: 10000; flex-direction: column; }
         #pdfViewer.open { display: flex; }
         .pv-bar { display: flex; align-items: center; gap: 8px; padding: calc(8px + env(safe-area-inset-top)) 12px 8px; background: rgba(0,0,0,.6); color: #fff; }
-        .pv-title { flex: 1; min-width: 0; font-size: 14px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-        .pv-btn { flex: none; background: rgba(255,255,255,.18); color: #fff; border: 0; border-radius: 999px; min-width: 44px; height: 44px; padding: 0 14px; font-size: 14px; cursor: pointer; width: auto; }
+        .pv-title { flex: 1; min-width: 0; font-size: calc(14px * var(--s)); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+        .pv-btn { flex: none; background: rgba(255,255,255,.18); color: #fff; border: 0; border-radius: 999px; min-width: 44px; height: 44px; padding: 0 14px; font-size: calc(14px * var(--s)); cursor: pointer; width: auto; }
         #pdfPages { flex: 1; overflow: auto; -webkit-overflow-scrolling: touch; padding: 12px; text-align: left; }
         #pdfPages canvas { display: block; margin: 0 0 12px; background: #fff; box-shadow: 0 2px 10px rgba(0,0,0,.5); }
         .pv-foot { padding: 8px 12px calc(8px + env(safe-area-inset-bottom)); background: rgba(0,0,0,.6); display: flex; justify-content: center; }
-        #syncBadge { display: none; position: fixed; left: 50%; transform: translateX(-50%); bottom: calc(76px + env(safe-area-inset-bottom)); z-index: 9000; background: var(--glass); backdrop-filter: blur(20px); -webkit-backdrop-filter: blur(20px); color: var(--text); padding: 7px 16px; border-radius: 999px; font-size: 13px; border: 0.5px solid var(--glass-border); pointer-events: none; white-space: nowrap; }
+        #syncBadge { display: none; position: fixed; left: 50%; transform: translateX(-50%); bottom: calc(76px + env(safe-area-inset-bottom)); z-index: 9000; background: var(--glass); backdrop-filter: blur(20px); -webkit-backdrop-filter: blur(20px); color: var(--text); padding: 7px 16px; border-radius: 999px; font-size: calc(13px * var(--s)); border: 0.5px solid var(--glass-border); pointer-events: none; white-space: nowrap; }
         #syncBadge.warn { color: var(--danger); }
         .cover-menu { display: flex; flex-direction: column; gap: 6px; margin-top: 8px; }
         .cover-preview { display: flex; align-items: center; gap: 12px; margin-top: 10px; }
@@ -322,20 +326,33 @@
 
         /* Feuilles modales (création / modification de voyage) */
         #newTripBox, #editTripBox { position: fixed; inset: 0; z-index: 800; overflow-y: auto; background: rgba(0,0,0,0.35); padding: calc(24px + env(safe-area-inset-top)) 12px 24px; }
-        #newTripBox > *, #editTripBox .card { max-width: 560px; margin: 0 auto; }
+        #newTripBox > *, #editTripBox .card { max-width: 960px; margin: 0 auto; }
         #newTripBox { align-content: start; }
         #newTripBox .sheet { background: var(--card); border-radius: 24px; padding: 20px; display: grid; gap: 10px; box-shadow: 0 20px 50px rgba(0,0,0,0.3); }
         #editTripBox .card { border-radius: 24px; box-shadow: 0 20px 50px rgba(0,0,0,0.3); }
 
         /* Menu hamburger */
-        #menuBtn { position: fixed; top: calc(10px + env(safe-area-inset-top)); right: 12px; z-index: 650; width: 46px; height: 46px; border-radius: 999px; border: 0; padding: 0; font-size: 22px; font-weight: 700; line-height: 1; background: var(--accent); color: #fff; box-shadow: 0 8px 16px -6px rgba(200,109,81,.55); cursor: pointer; }
+        #menuBtn { position: fixed; top: calc(10px + env(safe-area-inset-top)); right: 12px; z-index: 650; width: 46px; height: 46px; border-radius: 999px; border: 0; padding: 0; font-size: calc(22px * var(--s)); font-weight: 700; line-height: 1; background: var(--accent); color: #fff; box-shadow: 0 8px 16px -6px rgba(200,109,81,.55); cursor: pointer; }
         #menuPop { display: none; position: fixed; top: calc(64px + env(safe-area-inset-top)); right: 12px; z-index: 651; min-width: 200px; background: #fff; border-radius: 18px; box-shadow: 0 8px 16px -6px rgba(200,109,81,.55), 0 0 0 1px rgba(200,109,81,.18); padding: 6px; }
         #menuPop.open { display: block; }
-        #menuPop button { display: block; width: 100%; text-align: left; background: none; border: 0; padding: 12px 16px; font-size: 16px; font-weight: 700; border-radius: 999px; color: var(--accent); cursor: pointer; }
+        #menuPop button { display: block; width: 100%; text-align: left; background: none; border: 0; padding: 12px 16px; font-size: calc(16px * var(--s)); font-weight: 700; border-radius: 999px; color: var(--accent); cursor: pointer; }
         #menuPop button:active { background: var(--accent); color: #fff; }
         .navbar { padding-right: 60px; }
         .shelf-header { padding-right: 60px; }
     </style>
+<script>
+/* UI scale : 1 (taille maximale) dès 768 px de large, 0,88 sur téléphone (430 px et moins), progressif entre les deux. */
+(function () {
+    function apply() {
+        const w = window.innerWidth;
+        const k = Math.min(1, Math.max(0, (w - 430) / (768 - 430)));
+        document.documentElement.style.setProperty('--s', (0.88 + 0.12 * k).toFixed(3));
+    }
+    apply();
+    window.addEventListener('resize', apply);
+    window.addEventListener('orientationchange', apply);
+})();
+</script>
 </head>
 <body>
 
@@ -373,7 +390,7 @@
         <div id="newTripBox" style="display:none;">
           <div class="sheet">
             <div class="form-head">
-                <span class="form-title" style="font-size:20px; font-weight:700;">Nouveau voyage</span>
+                <span class="form-title" style="font-size:calc(20px * var(--s)); font-weight:700;">Nouveau voyage</span>
                 <button type="button" class="link" onclick="closeNewTripForm()">Fermer</button>
             </div>
             <div class="row">
@@ -402,6 +419,24 @@
     </div>
 </div>
 
+    <div id="updateBox" class="modal-back center" onclick="if(event.target===this)closeUpdateBox()">
+        <div class="modal-sheet" role="dialog" aria-modal="true">
+            <div>
+                <div class="modal-kicker" id="updKicker">Mise à jour</div>
+                <h3 class="modal-title" id="updTitle"></h3>
+            </div>
+            <div id="updVersions" style="font-size:calc(14px * var(--s)); color:var(--muted);"></div>
+            <div id="updNotes" class="upd-notes" style="display:none;"></div>
+            <div id="updMsg" style="font-size:calc(14px * var(--s)); display:none;"></div>
+            <div id="updActions" style="display:grid; gap:10px;">
+                <button type="button" id="updBackupBtn" onclick="updateDownloadBackup()">1. Télécharger la sauvegarde</button>
+                <button type="button" id="updStartBtn" disabled onclick="startUpdate()">2. Mettre à jour maintenant</button>
+            </div>
+            <button type="button" class="secondary" id="updCheckBtn" onclick="checkUpdateNow()">Rechercher une mise à jour</button>
+            <button type="button" class="secondary" id="updCloseBtn" onclick="closeUpdateBox()">Plus tard</button>
+        </div>
+    </div>
+
 <!-- ==================== PAGE 2 : DÉTAIL D'UN VOYAGE ==================== -->
 <div id="page-trip-detail" style="display:none;">
     <div class="navbar trip-bar">
@@ -420,30 +455,13 @@
         </div>
     </div>
 
-    <div id="updateBox" class="modal-back center" onclick="if(event.target===this)closeUpdateBox()">
-        <div class="modal-sheet" role="dialog" aria-modal="true">
-            <div>
-                <div class="modal-kicker" id="updKicker">Mise à jour</div>
-                <h3 class="modal-title" id="updTitle"></h3>
-            </div>
-            <div id="updVersions" style="font-size:14px; color:var(--muted);"></div>
-            <div id="updNotes" class="upd-notes" style="display:none;"></div>
-            <div id="updMsg" style="font-size:14px; display:none;"></div>
-            <div id="updActions" style="display:grid; gap:10px;">
-                <button type="button" id="updBackupBtn" onclick="updateDownloadBackup()">1. Télécharger la sauvegarde</button>
-                <button type="button" id="updStartBtn" disabled onclick="startUpdate()">2. Mettre à jour maintenant</button>
-            </div>
-            <button type="button" class="secondary" id="updCloseBtn" onclick="closeUpdateBox()">Plus tard</button>
-        </div>
-    </div>
-
     <div id="deleteTripBox" class="modal-back center" onclick="if(event.target===this)closeDeleteTrip()">
         <div class="modal-sheet" role="dialog" aria-modal="true">
             <div>
                 <div class="modal-kicker" style="color:var(--danger);">Action irréversible</div>
                 <h3 class="modal-title">Supprimer le voyage</h3>
             </div>
-            <div id="deleteTripMsg" style="font-size:14px; color:var(--muted);"></div>
+            <div id="deleteTripMsg" style="font-size:calc(14px * var(--s)); color:var(--muted);"></div>
             <input type="text" id="deleteTripInput" autocomplete="off" autocapitalize="off" spellcheck="false" oninput="checkDeleteTrip()">
             <div style="display:flex; gap:10px;">
                 <button type="button" class="secondary" style="flex:1;" onclick="closeDeleteTrip()">Annuler</button>
@@ -484,7 +502,7 @@
     <div id="editTripBox" style="display:none;">
         <div class="card grid-form">
             <div class="form-head">
-                <span style="font-size:20px; font-weight:700;">Modifier le voyage</span>
+                <span style="font-size:calc(20px * var(--s)); font-weight:700;">Modifier le voyage</span>
                 <button type="button" class="link" onclick="toggleEditTripBox()">Fermer</button>
             </div>
             <div class="row">
@@ -542,7 +560,7 @@
             <div id="entryFormHome">
             <div class="card grid-form" id="entryFormCard">
                 <div class="form-head">
-                    <span id="entryFormTitle" style="font-size:20px; font-weight:700;">Nouvelle étape</span>
+                    <span id="entryFormTitle" style="font-size:calc(20px * var(--s)); font-weight:700;">Nouvelle étape</span>
                     <button type="button" id="cancelEditEntryBtn" class="link" style="display:none;" onclick="resetEntryForm()">Annuler</button>
                 </div>
                 <div class="row">
@@ -597,7 +615,7 @@
         <div id="tab-bookings" class="tab">
             <div class="card grid-form">
                 <div class="form-head">
-                    <span id="bookingFormTitle" style="font-size:20px; font-weight:700;">Ajouter une réservation</span>
+                    <span id="bookingFormTitle" style="font-size:calc(20px * var(--s)); font-weight:700;">Ajouter une réservation</span>
                     <button type="button" id="cancelEditBookingBtn" class="link" style="display:none;" onclick="resetBookingForm()">Annuler</button>
                 </div>
                 <div class="row">
@@ -629,7 +647,7 @@
             </div>
             <div class="card grid-form">
                 <div class="form-head">
-                    <span id="expenseFormTitle" style="font-size:20px; font-weight:700;">Nouvelle dépense</span>
+                    <span id="expenseFormTitle" style="font-size:calc(20px * var(--s)); font-weight:700;">Nouvelle dépense</span>
                     <button type="button" id="cancelEditExpenseBtn" class="link" style="display:none;" onclick="resetExpenseForm()">Annuler</button>
                 </div>
                 <div class="row">
@@ -665,7 +683,7 @@
     </div>
     <div class="container" style="padding-bottom:40px;">
         <div class="card grid-form" style="margin-top:20px;">
-            <span style="font-size:20px; font-weight:700;">Réglages</span>
+            <span style="font-size:calc(20px * var(--s)); font-weight:700;">Réglages</span>
             <div>
                 <div class="pick-label">Langue</div>
                 <select id="setLang" onchange="saveSettings({ lang: this.value })">
@@ -705,12 +723,12 @@
     </div>
     <div class="container" style="padding-bottom:40px;">
         <div class="card grid-form" style="margin-top:20px;">
-            <span style="font-size:20px; font-weight:700;">Sauvegarde</span>
+            <span style="font-size:calc(20px * var(--s)); font-weight:700;">Sauvegarde</span>
             <div class="section-label" style="margin:0;">Télécharge une copie complète de tes voyages : étapes, réservations, dépenses, réglages et photos enregistrées sur le serveur. Les photos Immich restent sur ton serveur Immich.</div>
             <button type="button" class="backup-action" onclick="downloadBackup()">⬇ Télécharger une sauvegarde</button>
         </div>
         <div class="card grid-form" style="margin-top:20px;">
-            <span style="font-size:20px; font-weight:700;">Restauration</span>
+            <span style="font-size:calc(20px * var(--s)); font-weight:700;">Restauration</span>
             <div class="section-label" style="margin:0;">Remplace toutes les données actuelles par celles d'un fichier de sauvegarde (.zip). Une copie de secours de l'état actuel est conservée sur le serveur.</div>
             <button type="button" class="danger backup-action" onclick="document.getElementById('restoreInput').click()">⬆ Restaurer une sauvegarde…</button>
             <input type="file" id="restoreInput" accept=".zip,application/zip" style="display:none;" onchange="restoreBackup(this)">
@@ -1454,21 +1472,40 @@ function setUpdateMsg(text, isError) {
     el.style.display = text ? 'block' : 'none';
 }
 
-async function checkUpdate(auto) {
+// Lit l'état côté serveur (la vérification GitHub y est mise en cache 24 h : une seule par jour).
+// force = true : demande une nouvelle vérification (bouton « Rechercher une mise à jour »).
+async function checkUpdate(force) {
     if (!navigator.onLine || updateBusy) return null;
     try {
-        const res = await fetchTimeout('/api/version' + (auto ? '' : '?refresh=true'), { cache: 'no-store' }, 10000);
+        const res = await fetchTimeout('/api/version' + (force ? '?refresh=true' : ''), { cache: 'no-store' }, 10000);
         if (!res.ok) return null;
         updateInfo = await res.json();
     } catch (e) { return null; }
     document.getElementById('menuUpdateDot').style.display = updateInfo.update_available ? 'inline-block' : 'none';
-    if (auto && updateInfo.update_available && localStorage.getItem(UPDATE_SEEN_KEY) !== updateInfo.latest) {
-        localStorage.setItem(UPDATE_SEEN_KEY, updateInfo.latest);
-        openUpdateBox(true);
-    } else if (document.getElementById('updateBox').classList.contains('open')) {
-        renderUpdateBox();
-    }
+    if (document.getElementById('updateBox').classList.contains('open')) renderUpdateBox();
     return updateInfo;
+}
+
+// À chaque arrivée sur le site (n'importe quelle page) : fenêtre si une version est disponible
+// et que l'utilisateur ne l'a pas déjà repoussée avec « Plus tard ».
+async function announceUpdate() {
+    const info = await checkUpdate(false);
+    if (info && info.update_available && localStorage.getItem(UPDATE_SEEN_KEY) !== info.latest
+        && !document.getElementById('updateBox').classList.contains('open')) {
+        openUpdateBox(true);
+    }
+}
+
+async function checkUpdateNow() {
+    if (updateBusy) return;
+    updateBackupDone = false;
+    setUpdateMsg(tr('Vérification en cours…'));
+    document.getElementById('updActions').style.display = 'none';
+    document.getElementById('updCheckBtn').disabled = true;
+    const info = await checkUpdate(true);
+    document.getElementById('updCheckBtn').disabled = false;
+    if (!info) updateInfo = null;
+    renderUpdateBox();
 }
 
 function renderUpdateBox() {
@@ -1479,6 +1516,7 @@ function renderUpdateBox() {
     const actions = document.getElementById('updActions');
     notes.style.display = 'none';
     actions.style.display = 'none';
+    document.getElementById('updCheckBtn').style.display = updateBusy ? 'none' : '';
     if (updateBusy) return;
     setUpdateMsg('');
     if (!i) {
@@ -1510,17 +1548,18 @@ async function openUpdateBox(auto) {
     closeMenu();
     updateBackupDone = false;
     document.getElementById('updateBox').classList.add('open');
-    if (auto !== true) {
-        updateInfo = null;
-        renderUpdateBox();
+    renderUpdateBox();
+    if (!updateInfo && auto !== true) {  // aucun état connu : lecture simple, sans forcer de vérification
         setUpdateMsg(tr('Vérification en cours…'));
         await checkUpdate(false);
+        renderUpdateBox();
     }
-    renderUpdateBox();
 }
 
 function closeUpdateBox() {
     if (updateBusy) return;
+    // « Plus tard » : on mémorise ce choix pour cette version, la fenêtre ne s'ouvre plus d'elle-même.
+    if (updateInfo && updateInfo.update_available) localStorage.setItem(UPDATE_SEEN_KEY, updateInfo.latest);
     document.getElementById('updateBox').classList.remove('open');
 }
 
@@ -1543,6 +1582,7 @@ async function startUpdate() {
     const target = updateInfo.latest;
     document.getElementById('updActions').style.display = 'none';
     document.getElementById('updCloseBtn').style.display = 'none';
+    document.getElementById('updCheckBtn').style.display = 'none';
     setUpdateMsg(tr('Mise à jour en cours… l\'application va redémarrer, ne ferme pas cette page.'));
     try {
         const res = await fetchTimeout('/api/update', { method: 'POST' }, 15000);
@@ -1578,12 +1618,13 @@ async function startUpdate() {
 function endUpdateWithError(msg) {
     updateBusy = false;
     document.getElementById('updCloseBtn').style.display = '';
+    document.getElementById('updCheckBtn').style.display = '';
     setUpdateMsg(msg, true);
     document.getElementById('updActions').style.display = 'grid';
 }
 
-setTimeout(() => checkUpdate(true), 4000);
-setInterval(() => checkUpdate(true), 6 * 3600 * 1000);
+announceUpdate();
+document.addEventListener('visibilitychange', () => { if (!document.hidden) checkUpdate(false); });
 
 // --- Sauvegarde / restauration (page partageant le retour de la page Réglages) ---
 function openBackupPage() {
@@ -1787,8 +1828,8 @@ function openNewTripForm() {
     coverFiles.new = null;
     document.getElementById('tTitle').value = '';
     document.getElementById('tBudget').value = '';
-    document.getElementById('tStart').value = '';
-    document.getElementById('tEnd').value = '';
+    document.getElementById('tStart').value = isoLocal(new Date());  // dates préremplies avec le jour même
+    document.getElementById('tEnd').value = isoLocal(new Date());
     document.getElementById('coverPicker').innerHTML = '';
     document.getElementById('coverMenu-new').style.display = 'none';
     renderCoverPreview('new');
@@ -2659,7 +2700,7 @@ function activitiesSectionHtml(entry, p) {
                         <span class="mini-time">${esc(fmtTime(a.time || ''))}</span>
                         <span class="mini-main">${(ACTIVITY_CATS[a.category] || ACTIVITY_CATS.visit).icon} ${esc(a.title)}</span>
                         <button class="danger" onclick="deleteActivity(${a.id})" aria-label="Supprimer l'activité">×</button>
-                    </div>`).join('') : '<div style="color:var(--muted); font-size:14px;">Aucune activité.</div>'}
+                    </div>`).join('') : '<div style="color:var(--muted); font-size:calc(14px * var(--s));">Aucune activité.</div>'}
                 <div class="mini-form">
                     <input type="time" id="${p}aTime" aria-label="Heure">
                     <input type="text" id="${p}aTitle" placeholder="Nouvelle activité" onkeydown="if(event.key==='Enter'){event.preventDefault();addActivity('${p}', ${entry.id}, '${entry.date}');}">
@@ -2681,7 +2722,7 @@ function expensesSectionHtml(entry, p) {
                         <span class="mini-main">${esc(x.label)}</span>
                         <strong>${x.amount.toFixed(2)} €</strong>
                         <button class="danger" onclick="deleteExpense(${x.id})" aria-label="Supprimer la dépense">×</button>
-                    </div>`).join('') : '<div style="color:var(--muted); font-size:14px;">Aucune dépense.</div>'}
+                    </div>`).join('') : '<div style="color:var(--muted); font-size:calc(14px * var(--s));">Aucune dépense.</div>'}
                 <div class="mini-form-3">
                     <input type="text" id="${p}dxLabel" placeholder="Libellé">
                     <input type="number" step="0.01" id="${p}dxAmount" placeholder="€">
@@ -2984,10 +3025,10 @@ async function loadBookings() {
                     <button type="button" class="fold-btn" aria-label="Développer ou réduire"></button>
                 </div>
                 <div class="fold-body">
-                <div style="color:var(--muted); font-size:14px;">
+                <div style="color:var(--muted); font-size:calc(14px * var(--s));">
                     ${[(b.start_datetime || '').replace('T', ' '), b.address].filter(Boolean).join(' · ')}
                 </div>
-                ${b.notes ? `<p style="margin:8px 0 0; font-size:15px;">${b.notes}</p>` : ''}
+                ${b.notes ? `<p style="margin:8px 0 0; font-size:calc(15px * var(--s));">${b.notes}</p>` : ''}
                 ${photoSrc ? `
                     <div class="booking-photo-box">
                         ${isPdf
@@ -3134,7 +3175,7 @@ async function loadExpenses() {
             <div class="fold-head" onclick="toggleFold('x${x.id}', this)">
                 <div>
                     <strong>${x.label}</strong>
-                    <div style="color:var(--muted); font-size:13px;"><span class="badge">${plain(x.category)}</span>${stepTagOf(x)}</div>
+                    <div style="color:var(--muted); font-size:calc(13px * var(--s));"><span class="badge">${plain(x.category)}</span>${stepTagOf(x)}</div>
                 </div>
                 <strong style="white-space:nowrap;">${x.amount.toFixed(2)} €</strong>
                 <button type="button" class="fold-btn" aria-label="Développer ou réduire"></button>
