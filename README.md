@@ -69,7 +69,7 @@ Menu ☰ > **Réglages** : langue (FR, EN, ES, DE, IT, PT), température (°C/°
 
 ## Export PDF
 
-Bouton « Exporter en PDF » d'un voyage : police, contenu (voyage, jour ou bilan), taille et couleur du texte. Couverture du livre en pleine page, itinéraire, une page par étape, réservations et bilan.
+Bouton « Exporter en PDF » d'un voyage : police, contenu (voyage, jour ou bilan), taille et couleur du texte. Couverture du livre en pleine page, itinéraire, une page par étape, réservations et bilan. Les photos de chaque étape se réordonnent avec ◀ ▶ : les 4 premières sont reprises dans le PDF.
 
 ## Notes
 

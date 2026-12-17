@@ -275,6 +275,14 @@
         .immich-item.selected { outline-color: var(--accent); opacity: 1; }
         .linked-photo { position: relative; }
         .linked-photo .immich-item { opacity: 1; cursor: default; }
+        .linked-hint { font-size: 13px; color: var(--muted); margin-bottom: 8px; }
+        .linked-rank { position: absolute; top: 4px; left: 4px; min-width: 24px; height: 24px; padding: 0 6px; box-sizing: border-box; border-radius: 12px; background: var(--accent); color: #fff; font-size: 13px; font-weight: 700; line-height: 24px; text-align: center; }
+        .linked-photo.beyond .immich-item { opacity: 0.45; }
+        .linked-photo.beyond .linked-rank { background: rgba(0,0,0,0.65); }
+        .linked-move { position: absolute; bottom: 4px; width: 28px; min-width: 28px; height: 28px; min-height: 28px; padding: 0; font-size: 13px; line-height: 1; border-radius: 50%; background: rgba(0,0,0,0.65); color: #fff; }
+        .linked-move.prev { left: 4px; }
+        .linked-move.next { right: 4px; }
+        .linked-move:disabled { opacity: 0.25; }
         .linked-remove { position: absolute; top: 4px; right: 4px; width: 28px; min-width: 28px; height: 28px; min-height: 28px; padding: 0; font-size: 14px; line-height: 1; border-radius: 50%; background: rgba(0,0,0,0.65); color: #fff; }
         .entry-photos { display: flex; gap: 8px; overflow-x: auto; margin-top: 12px; scroll-snap-type: x proximity; }
         .entry-photos { padding: 6px 4px 10px; }
@@ -566,6 +574,7 @@
                 <div>
                     <div id="linkedPhotosBox" style="display:none;">
                         <div class="pick-label">Photos de l'étape</div>
+                        <div class="linked-hint" id="linkedPhotosHint"></div>
                         <div id="linkedPhotos" class="immich-grid"></div>
                     </div>
                     <div class="row">
@@ -1157,6 +1166,7 @@ let targetBookingIdForPhoto = null;
 let newTripCoverId = null;
 let editTripCoverId = null;
 let selectedImmichIds = new Set();
+const PDF_PHOTOS_PER_ENTRY = 4;  // identique à la limite de l'export PDF (main.py / export_pdf.py)
 
 const MOODS = {
     happy: { icon: '😊', label: 'Joyeux' },
@@ -2089,11 +2099,29 @@ function renderLinkedPhotos() {
     const box = document.getElementById('linkedPhotosBox');
     const ids = Array.from(selectedImmichIds);
     box.style.display = ids.length ? 'block' : 'none';
-    document.getElementById('linkedPhotos').innerHTML = ids.map(id => `
-        <div class="linked-photo">
+    document.getElementById('linkedPhotosHint').textContent = tr(
+        ids.length > PDF_PHOTOS_PER_ENTRY
+            ? 'Seules les {n} premières photos sont exportées dans le PDF. Change l\'ordre avec ◀ ▶.'
+            : 'Change l\'ordre avec ◀ ▶ : les {n} premières photos sont exportées dans le PDF.',
+        { n: PDF_PHOTOS_PER_ENTRY });
+    document.getElementById('linkedPhotos').innerHTML = ids.map((id, i) => `
+        <div class="linked-photo ${i >= PDF_PHOTOS_PER_ENTRY ? 'beyond' : ''}">
             <img src="/api/immich/thumb/${id}" class="immich-item" onerror="this.style.opacity='0.2'">
+            <span class="linked-rank">${i + 1}</span>
             <button type="button" class="linked-remove" aria-label="Retirer cette photo" onclick="removeLinkedPhoto('${id}')">✕</button>
+            <button type="button" class="linked-move prev" aria-label="Déplacer avant" ${i === 0 ? 'disabled' : ''} onclick="moveLinkedPhoto('${id}', -1)">◀</button>
+            <button type="button" class="linked-move next" aria-label="Déplacer après" ${i === ids.length - 1 ? 'disabled' : ''} onclick="moveLinkedPhoto('${id}', 1)">▶</button>
         </div>`).join('');
+}
+
+function moveLinkedPhoto(id, step) {
+    const ids = Array.from(selectedImmichIds);
+    const from = ids.indexOf(id);
+    const to = from + step;
+    if (from < 0 || to < 0 || to >= ids.length) return;
+    ids.splice(to, 0, ids.splice(from, 1)[0]);
+    selectedImmichIds = new Set(ids);
+    renderLinkedPhotos();
 }
 
 function removeLinkedPhoto(id) {
