@@ -292,5 +292,6 @@
  "Seules les {n} premières photos sont exportées dans le PDF. Change l'ordre avec ◀ ▶.": "Only the first {n} photos are exported in the PDF. Change the order with ◀ ▶.",
  "Change l'ordre avec ◀ ▶ : les {n} premières photos sont exportées dans le PDF.": "Change the order with ◀ ▶: the first {n} photos are exported in the PDF.",
  "Déplacer avant": "Move earlier",
- "Déplacer après": "Move later"
+ "Déplacer après": "Move later",
+ "Rechercher une mise à jour": "Check for updates"
 }
