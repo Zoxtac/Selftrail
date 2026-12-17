@@ -2,7 +2,7 @@
 
 PWA de journal de voyage auto-hébergée dans un LXC Proxmox, utilisée sur iPhone (écran d'accueil). Journal par jour (étapes, ressenti, météo, activités, dépenses, réservations), photos depuis Immich, carte, fonctionnement hors ligne avec synchronisation, export PDF personnalisable.
 
-**Version actuelle : 1.0.0** · Site de présentation : [Selftrail-web](https://github.com/Zoxtac/Selftrail-web)
+**Version actuelle : 1.0.0** · Site de présentation : [zoxtac.github.io/Selftrail-web](https://zoxtac.github.io/Selftrail-web/)
 
 ## Ressources du LXC
 
