@@ -288,5 +288,9 @@
  "La mise à jour met trop de temps. Recharge la page pour vérifier son état.": "Das Update dauert zu lange. Lade die Seite neu, um den Status zu prüfen.",
  "La mise à jour automatique n'est pas disponible sur ce serveur": "Das automatische Update ist auf diesem Server nicht verfügbar",
  "Aucune mise à jour disponible": "Kein Update verfügbar",
- "Une mise à jour est déjà en cours": "Ein Update läuft bereits"
+ "Une mise à jour est déjà en cours": "Ein Update läuft bereits",
+ "Seules les {n} premières photos sont exportées dans le PDF. Change l'ordre avec ◀ ▶.": "Nur die ersten {n} Fotos werden ins PDF exportiert. Reihenfolge mit ◀ ▶ ändern.",
+ "Change l'ordre avec ◀ ▶ : les {n} premières photos sont exportées dans le PDF.": "Reihenfolge mit ◀ ▶ ändern: Die ersten {n} Fotos werden ins PDF exportiert.",
+ "Déplacer avant": "Nach vorne",
+ "Déplacer après": "Nach hinten"
 }

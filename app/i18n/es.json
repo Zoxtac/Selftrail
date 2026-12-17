@@ -288,5 +288,9 @@
  "La mise à jour met trop de temps. Recharge la page pour vérifier son état.": "La actualización tarda demasiado. Recarga la página para comprobar su estado.",
  "La mise à jour automatique n'est pas disponible sur ce serveur": "La actualización automática no está disponible en este servidor",
  "Aucune mise à jour disponible": "No hay ninguna actualización disponible",
- "Une mise à jour est déjà en cours": "Ya hay una actualización en curso"
+ "Une mise à jour est déjà en cours": "Ya hay una actualización en curso",
+ "Seules les {n} premières photos sont exportées dans le PDF. Change l'ordre avec ◀ ▶.": "Solo las {n} primeras fotos se exportan al PDF. Cambia el orden con ◀ ▶.",
+ "Change l'ordre avec ◀ ▶ : les {n} premières photos sont exportées dans le PDF.": "Cambia el orden con ◀ ▶: las {n} primeras fotos se exportan al PDF.",
+ "Déplacer avant": "Mover antes",
+ "Déplacer après": "Mover después"
 }

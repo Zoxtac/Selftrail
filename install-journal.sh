@@ -129,8 +129,12 @@ ask_config() {
 check_immich() {
     [[ -n "$IMMICH_URL" && -n "$IMMICH_API_KEY" ]] || return 0
     local code
-    code="$(curl -s -m 8 -o /dev/null -w '%{http_code}' -H "x-api-key: ${IMMICH_API_KEY}" "${IMMICH_URL}/api/users/me" || true)"
-    if [[ "$code" == "200" ]]; then
+    # Même route que l'application (permission asset.read) : /api/users/me exigerait user.read.
+    code="$(curl -s -m 8 -o /dev/null -w '%{http_code}' -X POST \
+        -H "x-api-key: ${IMMICH_API_KEY}" -H "Content-Type: application/json" \
+        -d '{"size":1,"type":"IMAGE"}' "${IMMICH_URL}/api/search/metadata" || true)"
+    # Immich renvoie 200 ou 201 selon la version.
+    if [[ "$code" == "200" || "$code" == "201" ]]; then
         log "Connexion à Immich validée."
     else
         warn "Immich ne répond pas correctement (code HTTP : ${code:-000}). Vérifie l'URL et la clé dans $ENV_FILE."
