@@ -4,6 +4,21 @@ PWA de journal de voyage auto-hébergée dans un LXC Proxmox, utilisée sur iPho
 
 **Version actuelle : 1.0.0** · Site de présentation : [zoxtac.github.io/Selftrail-web](https://zoxtac.github.io/Selftrail-web/)
 
+## Structure
+
+```
+app/                     Code de l'application
+  main.py                API FastAPI, synchro, relais Immich, mise à jour
+  export_pdf.py          Export PDF du journal
+  pdf_fonts.py           Catalogue des polices et options du PDF
+  index.html, sw.js      Interface PWA et service worker
+  i18n/                  Traductions (une langue par fichier)
+  static/                Leaflet, pdf.js et icônes PWA
+install-journal.sh       Installation / mise à jour dans le LXC
+update-selftrail.sh      Script root de mise à jour depuis l'application
+requirements.txt         Dépendances Python
+```
+
 ## Ressources du LXC
 
 Debian 12+ non privilégié : 1 cœur, 1 Go de RAM (swap 256 Mo), 5 Go de disque, IP fixe. Les photos restent dans Immich ; seuls la base, les couvertures et les documents de réservation sont stockés dans `/opt/carnets-de-voyage/data/` (à inclure dans les sauvegardes Proxmox).
@@ -16,9 +31,20 @@ git clone https://github.com/Zoxtac/Selftrail.git && cd Selftrail
 sudo ./install-journal.sh
 ```
 
-Le script demande l'URL et la clé API Immich, le nom de domaine, l'IP du conteneur et le mode de certificat HTTPS (auto-signé de 100 ans, ou existant). Il installe nginx, Python, les polices, le service `carnets-de-voyage` et le service de mise à jour. Tout est sous `/opt/carnets-de-voyage` (`.env`, `data/`, `certs/`).
+Le script demande :
 
-Mode non interactif : variables `DOMAIN`, `SERVER_IP`, `IMMICH_URL`, `IMMICH_API_KEY`, `INSTALL_NGINX`, `CERT_MODE`.
+| Information | Rôle | Défaut |
+| --- | --- | --- |
+| URL Immich | Serveur Immich (ex. `http://adresse-immich:2283`) | — |
+| Clé API Immich | Générée dans Immich (Paramètres du compte > Clés API) | — |
+| Nom de domaine | Utilisé pour HTTPS (obligatoire) | — |
+| Adresse IP | IP du conteneur (obligatoire) | — |
+| Installer nginx | Reverse proxy HTTPS (`oui` / `non`) | `oui` |
+| Certificat HTTPS | `generer` : auto-signé de 100 ans ; `existant` : certificat à placer dans `/opt/carnets-de-voyage/certs/` (`server.crt`, `server.key`) | `generer` |
+
+Il installe nginx, Python, les polices, le service `carnets-de-voyage` et le service de mise à jour. Tout est sous `/opt/carnets-de-voyage` (`.env`, `data/`, `certs/`).
+
+Mode non interactif : fournir ces informations en variables `DOMAIN`, `SERVER_IP`, `IMMICH_URL`, `IMMICH_API_KEY`, `INSTALL_NGINX`, `CERT_MODE`.
 
 **Clé API Immich** : créer une clé avec uniquement `asset.read` et `asset.view` (lecture seule).
 
