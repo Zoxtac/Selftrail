@@ -2,7 +2,7 @@
 
 PWA de journal de voyage auto-hébergée dans un LXC Proxmox, utilisée sur iPhone (écran d'accueil). Journal par jour (étapes, ressenti, météo, activités, dépenses, réservations), photos depuis Immich, carte, fonctionnement hors ligne avec synchronisation, export PDF personnalisable.
 
-**Version actuelle : 1.0.1** · Site de présentation : [zoxtac.github.io/Selftrail-web](https://zoxtac.github.io/Selftrail-web/)
+**Version actuelle : 1.0.2** · Site de présentation : [zoxtac.github.io/Selftrail-web](https://zoxtac.github.io/Selftrail-web/)
 
 ## Structure
 
@@ -27,7 +27,7 @@ Debian 12+ non privilégié : 1 cœur, 1 Go de RAM (swap 256 Mo), 5 Go de disque
 
 ```bash
 apt-get update && apt-get install -y git
-git clone --branch v1.0.1 --depth 1 https://github.com/Zoxtac/Selftrail.git && cd Selftrail
+git clone --branch v1.0.2 --depth 1 https://github.com/Zoxtac/Selftrail.git && cd Selftrail
 sudo ./install-journal.sh
 ```
 
